@@ -644,8 +644,8 @@ function goAgreement() {
 .settings-page__member-card {
   position: relative;
   width: 100%;
-  /* 中文内容自然高度恰为 278px，min-height 兜底防其他语言长文案撑破 */
-  min-height: 556rpx;
+  /* 中文内容自然高度恰为 512rpx，min-height 兜底防其他语言文案更短时卡片塌缩 */
+  min-height: 512rpx;
   /* near-group 间距 32rpx + 此处 32rpx = 64rpx（设计稿两卡间距 32px） */
   margin-top: 32rpx;
   padding: 48rpx;
@@ -706,13 +706,12 @@ function goAgreement() {
   font-weight: 400;
 }
 
-/* 价格行：左侧大价格顶对齐，右侧说明组贴底 */
+/* 价格行：左侧大价格顶对齐，右侧说明组与大价格底对齐 */
 .settings-page__member-price-row {
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: row;
-  min-height: 140rpx;
 }
 
 .settings-page__member-price {
@@ -725,8 +724,9 @@ function goAgreement() {
 .settings-page__member-price-meta {
   display: flex;
   flex-direction: column;
-  /* 底对齐：说明组贴价格行底部，与设计稿位置一致 */
-  align-self: flex-end;
+  /* 底边对齐大价格：价格行高 96rpx − 说明组两行高（32rpx + 48rpx）= 16rpx */
+  align-self: flex-start;
+  margin-top: 16rpx;
   margin-left: 20rpx;
 }
 
@@ -1003,7 +1003,7 @@ function goAgreement() {
   }
   /* 会员卡片 */
   .settings-page__member-card {
-    min-height: 278px;
+    min-height: 256px;
     margin-top: 16px;
     padding: 24px;
     border-radius: 12px;
@@ -1029,14 +1029,13 @@ function goAgreement() {
     font-size: 24px;
     line-height: 32px;
   }
-  .settings-page__member-price-row {
-    min-height: 70px;
-  }
   .settings-page__member-price {
     font-size: 48px;
     line-height: 48px;
   }
   .settings-page__member-price-meta {
+    /* 底边对齐大价格：价格行高 48px − 说明组两行高（16px + 24px）= 8px */
+    margin-top: 8px;
     margin-left: 10px;
   }
   .settings-page__member-price-original {
