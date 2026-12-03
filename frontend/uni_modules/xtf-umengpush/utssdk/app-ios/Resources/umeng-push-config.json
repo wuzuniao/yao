@@ -1,14 +1,14 @@
 {
   "android": {
-    "applicationId": "uni.app.xxxx",
-    "appName": "REPLACE_WITH_APP_NAME",
+    "applicationId": "com.wuzuniao.yao",
+    "appName": "无足鸟按时吃药打卡",
     "channel": "official",
     "minSdkVersion": 23,
     "targetSdkVersion": 35
   },
   "ios": {
-    "bundleId": "com.xxxx.xxxx",
-    "appName": "REPLACE_WITH_IOS_APP_NAME",
+    "bundleId": "com.wuzuniao.yao",
+    "appName": "无足鸟按时吃药打卡",
     "channel": "official",
     "apsEnvironment": "production"
   },

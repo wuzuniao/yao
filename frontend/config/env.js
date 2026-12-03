@@ -63,8 +63,8 @@ export const WX_SUBSCRIBE_TEMPLATE_ID = 'Tvn1TtWubjqi0RrYRRTjQgg9qaTB3Fntzt0Jju8
 // --------------------------------------------------------------------------
 // 图片单份存放于 frontend/static/share-cover.png（App/H5 构建随 static 目录正常
 // 拷贝；H5 部署后通过 https://yao.wuzuniao.com/static/share-cover.png 访问）。
-// 小程序构建不含此本地图片：由 vite.config.js 的 removeUnusedAssetsForMpWeixin
-// 插件在打包完成后从产物清理（与 static/app-icons 同模式），避免撑大主包。
+// 小程序构建不含此本地图片：由 vite.config.js 的 removeUnusedAssets
+// 插件在打包完成后从产物清理，避免撑大主包。
 // 各端分享统一引用此 https 网络地址。
 // 开发与生产同值：纯静态资源无环境差异；H5 未部署前小程序分享封面
 // 加载不到该图会回落自动截图，不影响其他功能。

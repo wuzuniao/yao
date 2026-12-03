@@ -11,37 +11,27 @@ import uni from '@dcloudio/vite-plugin-uni'
 // 构建产物按端清理插件：static/ 目录整体拷入各端产物，但部分资源仅特定端引用，
 // 其余端为死重（占包体/部署体积），打包完成后按端清单清理：
 // 小程序端（mp-weixin）清理：
-// 1. App 原生图标 static/app-icons/（约 357KB）：uni 编译器把 app-plus.icons
-//   对应的聚合资源一并打进产物，既撑大小程序主包，又触发微信「图片资源应不超过
-//   200k」的代码质量告警。该资源小程序端从不引用。
-// 2. 分享封面图 static/share-cover.png（约 16KB）：各端分享统一引用其 https
+// 1. 分享封面图 static/share-cover.png（约 16KB）：各端分享统一引用其 https
 //   网络地址（config/env.js 的 SHARE_COVER_URL，由 H5 站点托管），小程序包内
 //   无引用，排除以避免撑大主包。
-// 3. virtual-payment.html（虚拟支付方式声明页）：应用商店合规用的纯静态说明页，
+// 2. virtual-payment.html（虚拟支付方式声明页）：应用商店合规用的纯静态说明页，
 //   仅 H5 站点需要（随 publicDir 拷贝），小程序端不需要也不应占用主包。
-// 4. static/favicon.ico（约 20KB）：H5 站点图标（H5 端 index.html 引用），
+// 3. static/favicon.ico（约 20KB）：H5 站点图标（H5 端 index.html 引用），
 //   小程序端零引用。
-// H5 端清理：
-// 1. static/app-icons/（约 357KB）：App 打包专用图标，H5 页面零引用（浏览器亦
-//   不会下载，仅占部署体积）；注意 static/share-cover.png 须保留——H5 站点
-//   托管该图供各端分享引用。
+// H5 端无需额外清理（static/share-cover.png 与 favicon.ico 均为站点运行所需）。
 function removeUnusedAssets() {
   return {
     name: 'remove-unused-assets',
-    apply: () => ['mp-weixin', 'h5'].includes(process.env.UNI_PLATFORM),
+    apply: () => process.env.UNI_PLATFORM === 'mp-weixin',
     closeBundle() {
       const outDir = process.env.UNI_OUTPUT_DIR
       if (!outDir) return
-      const mpOnly = process.env.UNI_PLATFORM === 'mp-weixin'
-      const targets = mpOnly
-        ? [
-            'static/app-icons',
-            'static/share-cover.png',
-            'virtual-payment.html',
-            'static/virtual-payment.html',
-            'static/favicon.ico',
-          ]
-        : ['static/app-icons']
+      const targets = [
+        'static/share-cover.png',
+        'virtual-payment.html',
+        'static/virtual-payment.html',
+        'static/favicon.ico',
+      ]
       for (const rel of targets) {
         const target = fileURLToPath(pathToFileURL(outDir + '/' + rel))
         if (existsSync(target)) {

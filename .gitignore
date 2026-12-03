@@ -62,7 +62,12 @@ coverage.xml
 # ============================================================
 node_modules/
 dist/
-unpackage/
+# unpackage 整体忽略构建产物，仅应用图标入库（App 打包与鸿蒙/Android 图标依赖）
+# 注意：unpackage 实际位于 frontend/ 下，含内部斜杠的模式须带 frontend/ 前缀
+frontend/unpackage/*
+!frontend/unpackage/res
+frontend/unpackage/res/*
+!frontend/unpackage/res/icons
 
 # 鸿蒙签名证书与 material（含私钥，禁止提交 Git；entry/ 下工程配置可提交）
 frontend/harmony-configs/*.p12

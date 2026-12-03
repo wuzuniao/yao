@@ -210,28 +210,15 @@
         "authCookie.js": "跨子域 SSO Cookie 工具（H5 专用，App/小程序端 no-op）：令牌双件套+用户信息同步写入父域 Cookie wz_sso（Domain=.wuzuniao.com，SameSite=Lax，HTTPS 加 Secure；开发环境省略 Domain 由 Cookie 不分端口特性互通 localhost 各端口）；syncAuthCookie（登录/刷新后写入，保留旧 rt/ui）、restoreAuthFromCookie（本域无 token 而 Cookie 有时恢复到 storage，user store 初始化调用——auth 子域登录后本域首次访问通行）、clearAuthCookie（登出/401 清除）、readAuthCookie；与 auth 端 sso-cookie.js 为同一 Cookie 协议的两端实现（名 wz_sso 与 encodeURIComponent(JSON) 编码格式必须一致）"
       },
       "static": {
-        "描述": "HBuilderX 标准静态资源目录（原样拷贝到产物，不参与构建处理；部分资源由 vite.config.js 的 removeUnusedAssets 插件按端在构建后清理——小程序端清理 app-icons/share-cover/favicon.ico、H5 端清理 app-icons，见各条目说明）",
+        "描述": "HBuilderX 标准静态资源目录（原样拷贝到产物，不参与构建处理；部分资源由 vite.config.js 的 removeUnusedAssets 插件在小程序构建后清理——share-cover.png/favicon.ico，见各条目说明）",
         "favicon.ico": "H5 端站点图标（H5 产物 index.html 引用须保留；小程序端零引用，由 vite.config.js 插件从小程序产物清理，2026-10-25 新增）",
         "theme-icons": {
           "描述": "9 套非默认主题的换色图标目录（2026-08-15 新增，由 scripts/gen-theme-icons.js 生成，npm run gen:theme-icons 重跑）。结构 theme-icons/{ink|indigo|lavender|cyan|amber|coral|rose|crimson|gold}/{图标名}.png，每套 16 个图标共 144 个文件，实测约 211KB（每套约 23KB；此前文档误记为 48KB）；green（wise 默认）主题不在此目录，运行时直接引用 assets/images 原图。主包页面（BottomNav/NoticeButton/BackButton 等）引用本目录，无法移入分包；如需进一步压主包体积可对 PNG 做无损压缩。修改 global.scss 主题配色或原图标后须重跑生成脚本"
         },
-        "share-cover.png": "分享固定封面词云图（2026-08-15 新增，500x400 PNG / 16KB，忠实复刻首页欢迎卡片词云：词条「免费/易用/安全/开源」、green 主题 6 色池、5 档字号、±12° 旋转、opacity 0.38、白底、logo 居中圆形；System.Drawing 绘制，固定种子可复现）。**单份存储**于本目录，App/H5 构建随 static 目录正常拷贝；各端分享统一引用 https 网络地址（config/env.js 的 SHARE_COVER_URL，H5 站点部署后经 https://yao.wuzuniao.com/static/share-cover.png 访问）；**小程序构建不含此图**——vite.config.js 插件在打包完成后清理，避免撑大主包（与 static/app-icons 同模式）。小程序真机生效须在管理后台把该域名配为 downloadFile 合法域名",
-        "app-icons": {
-          "描述": "App（Android/iOS）应用图标目录，由 manifest.json 的 app-plus.distribute.icons 引用。【待放置】需由人工提供 PNG 图标，不可由 AI 生成二进制资源。源图要求：1024x1024 正方形、不透明背景、无圆角（系统自动裁切）。现有 assets/images/touxiang/hong.png 仅 88x88，分辨率不足，不可直接使用，需以其为设计稿重新导出各尺寸",
-          "android-hdpi-72.png": "Android hdpi 图标 72x72（待放置）",
-          "android-xhdpi-96.png": "Android xhdpi 图标 96x96（待放置）",
-          "android-xxhdpi-144.png": "Android xxhdpi 图标 144x144（待放置）",
-          "android-xxxhdpi-192.png": "Android xxxhdpi 图标 192x192（待放置）",
-          "ios-appstore-1024.png": "iOS App Store 图标 1024x1024（待放置）",
-          "ios-iphone-app-120.png": "iOS iPhone 应用图标 @2x 120x120（待放置）",
-          "ios-iphone-app-180.png": "iOS iPhone 应用图标 @3x 180x180（待放置）",
-          "ios-iphone-notification-40.png": "iOS 通知图标 @2x 40x40（待放置）",
-          "ios-iphone-notification-60.png": "iOS 通知图标 @3x 60x60（待放置）",
-          "ios-iphone-settings-58.png": "iOS 设置图标 @2x 58x58（待放置）",
-          "ios-iphone-settings-87.png": "iOS 设置图标 @3x 87x87（待放置）",
-          "ios-iphone-spotlight-80.png": "iOS Spotlight 图标 @2x 80x80（待放置）",
-          "ios-iphone-spotlight-120.png": "iOS Spotlight 图标 @3x 120x120（待放置）"
-        }
+        "share-cover.png": "分享固定封面词云图（2026-08-15 新增，500x400 PNG / 16KB，忠实复刻首页欢迎卡片词云：词条「免费/易用/安全/开源」、green 主题 6 色池、5 档字号、±12° 旋转、opacity 0.38、白底、logo 居中圆形；System.Drawing 绘制，固定种子可复现）。**单份存储**于本目录，App/H5 构建随 static 目录正常拷贝；各端分享统一引用 https 网络地址（config/env.js 的 SHARE_COVER_URL，H5 站点部署后经 https://yao.wuzuniao.com/static/share-cover.png 访问）；**小程序构建不含此图**——vite.config.js 插件在打包完成后清理，避免撑大主包。小程序真机生效须在管理后台把该域名配为 downloadFile 合法域名"
+      },
+      "unpackage": {
+        "描述": "HBuilderX/云打包产物目录（整体 gitignore，仅 res/icons 应用图标入库，.gitignore 逐级放行）：res/icons 存放 manifest.json 引用的 Android/iOS 应用图标，由用户提供的 1024x1024 透明底「药」字源图生成——Android 四档（72/96/144/192）保留透明背景，iOS 各档（20/29/40/58/60/76/80/87/120/152/167/180/1024）合成白底不透明；App 云打包与本地基座按 manifest 路径读取"
       },
       "public": {
         "描述": "H5 端 SEO 静态资源目录，由 vite.config.js 在 H5 模式下设 publicDir='public' 复制到 H5 产物根目录（标准路径供爬虫识别）；小程序构建不设 publicDir，故不进入小程序产物",
@@ -241,7 +228,8 @@
       "harmony-configs": {
         "描述": "鸿蒙（HarmonyOS）工程增量配置目录（uni-app 官方约定）。HBuilderX 编译鸿蒙工程时，将本目录下的文件与内置工程模板对应文件合并，用于声明 manifest.json 无法表达的鸿蒙原生配置（鸿蒙权限不写在 manifest.json）",
         "entry/src/main/module.json5": "鸿蒙模块增量配置：声明 ohos.permission.ACCESS_BIOMETRIC（指纹登录必需——uni.startSoterAuthentication 等 Soter 接口在鸿蒙端需该权限，缺失则调用直接失败），reason 引用 $string:reason_access_biometric，usedScene.when=inuse。鸿蒙端不集成友盟推送（xtf-umengpush 为付费加密 UTS 插件，发行鸿蒙须走仅支持 uni-app x 的云端编译换取 module.har，传统 uni-app 下 har 永不生成致 ohpm 报 00617202，2026-08-09 已将插件 harmony 置为 \"-\"），故不再有友盟权限合并；原 AbilityStage 预初始化桥接文件 MyAbilityStage.ets 已一并删除（其 import @umeng/analytics、@umeng/push 依赖插件提供的 ohpm 包）",
-        "entry/src/main/resources/base/element/string.json": "鸿蒙字符串资源：定义 reason_access_biometric（生物识别权限申请理由文案），供 module.json5 的 $string: 引用；缺失会导致鸿蒙工程编译失败"
+        "entry/src/main/resources/base/element/string.json": "鸿蒙字符串资源：定义 reason_access_biometric（生物识别权限申请理由文案），供 module.json5 的 $string: 引用；缺失会导致鸿蒙工程编译失败",
+        "AppScope/resources/base/media": "鸿蒙应用分层图标（构建时整树覆盖基座 AppScope 同名资源）：foreground.png（1024x1024 透明底绿色「药」字前景层）、background.png（1024x1024 纯白背景层）、layered_image.json（$media:background + $media:foreground 分层图标声明）、startIcon.png（1024x1024 白底合成启动图标）。应用图标经基座 AppScope/app.json5 的 icon=$media:layered_image 生效；应用名称 app_name 由 manifest.json 的 name 自动生成，无需在此维护"
       },
       "App.vue": "应用根组件。onLaunch 内用 #ifdef APP 注册推送通知栏点击监听（useAppPush 内部已收窄至 APP-PLUS，鸿蒙端为空操作）：若存在 uni.onAgreePrivacy 则监听用户同意隐私政策后再调用 useAppPush().registerPushClick()（内部幂等初始化友盟 SDK、采集 Device Token），否则降级为直接注册——确保隐私同意前不采集设备信息（国内上架合规）。onShow 内调用 useTokenRefresh().tryRefresh() 对已登录态临近过期的 token 静默续期（多端一致，不跳页）",
       "main.js": "应用入口文件。注册三个全局 mixin（createApp 内 app.mixin）：themeMixin（响应式 themeKey 供全端换肤）、langMixin（响应式 $t/langKey 供全站 i18n）、shareMixin（#ifdef MP-WEIXIN，onShareAppMessage/onShareTimeline options 钩子读取页面实例 $shareConfig 返回分享内容，为全部页面统一注入分享回调——uni-app 运行时 initMixinRuntimeHooks 扫描全局 mixin 为每页生成小程序侧桥接方法，机制详见 composables/useShare.js 头注释；imageUrl 统一为 config/env.js 的 SHARE_COVER_URL 词云封面）",
@@ -258,7 +246,7 @@
       },
       "package.json": "npm依赖配置；scripts 经 scripts/run-uni.js 包装以设置 UNI_INPUT_DIR（UNI_INPUT_DIR 指向项目根目录，兼容 HBuilderX 布局与 uni CLI 默认 src 布局冲突），另含 gen:theme-icons 主题图标换色生成入口（scripts/gen-theme-icons.js）",
       "package-lock.json": "npm依赖锁定文件",
-      "vite.config.js": "Vite构建工具配置：root 为项目根目录，@ 别名指向项目根目录（HBuilderX 布局，无 src 层）；仅为 H5 模式（process.env.UNI_PLATFORM==='h5'）设置 publicDir='public'，将 public/ 下 robots.txt/sitemap.xml 复制到 H5 产物根目录（SEO）；小程序（mp-weixin）模式不设 publicDir，完全不受影响。另含 removeUnusedAssets 插件（2026-10-25 由 removeUnusedAssetsForMpWeixin 重构为按端清理）：打包完成后按端清理本端不引用的 static 资源——小程序端清理 static/app-icons（App 原生图标聚合资源约 357KB，触发微信图片超 200k 告警）、static/share-cover.png（分享封面各端统一走 https 网络引用）、virtual-payment.html（H5 合规声明页）、static/favicon.ico（H5 站点图标）；H5 端清理 static/app-icons（App 打包专用图标，H5 页面零引用，仅占部署体积；share-cover/favicon 须保留——站点托管分享封面且 index.html 引用图标）。另含 css.preprocessorOptions.scss.silenceDeprecations=['legacy-js-api']（2026-08-31）：vite-plugin-uni peer 精确锁 vite 5.2.8（低于支持 modern-compiler API 的 5.4），vite 5.2 以 legacy JS API 调 sass 触发 sass>=1.79 弃用警告，属上游工具链问题无法根治故静音并注释注明；'import' 弃用不静音（项目样式已全部用 @use，保留警告防回归）",
+      "vite.config.js": "Vite构建工具配置：root 为项目根目录，@ 别名指向项目根目录（HBuilderX 布局，无 src 层）；仅为 H5 模式（process.env.UNI_PLATFORM==='h5'）设置 publicDir='public'，将 public/ 下 robots.txt/sitemap.xml 复制到 H5 产物根目录（SEO）；小程序（mp-weixin）模式不设 publicDir，完全不受影响。另含 removeUnusedAssets 插件（2026-10-25 新增）：仅在小程序（mp-weixin）构建完成后清理产物中不引用的资源——static/share-cover.png（分享封面各端统一走 https 网络引用）、virtual-payment.html（H5 合规声明页）、static/favicon.ico（H5 站点图标）；H5 端不清理（share-cover/favicon 均为站点运行所需）。另含 css.preprocessorOptions.scss.silenceDeprecations=['legacy-js-api']（2026-08-31）：vite-plugin-uni peer 精确锁 vite 5.2.8（低于支持 modern-compiler API 的 5.4），vite 5.2 以 legacy JS API 调 sass 触发 sass>=1.79 弃用警告，属上游工具链问题无法根治故静音并注释注明；'import' 弃用不静音（项目样式已全部用 @use，保留警告防回归）",
       "sitemap.json": "微信小程序索引配置文件（2026-08-09 新增，配合 mp-weixin.__usePrivacyCheck__ 完善生产发布合规）：规则 allow page=*，允许微信搜一搜索引全部页面；uni-app 编译时自动拷贝到 dist/build/mp-weixin/sitemap.json"
     },
     "scripts": {
