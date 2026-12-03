@@ -83,6 +83,16 @@
             <text class="help-page__card-text">{{ $t('help.q8Text3') }}</text>
           </view>
         </view>
+
+        <!-- Card 8 -->
+        <view class="help-page__card">
+          <view class="help-page__card-body">
+            <text class="help-page__card-title">{{ $t('help.q9Title') }}</text>
+            <text class="help-page__card-text">{{ $t('help.q9Text1') }}</text>
+            <text class="help-page__card-text">{{ $t('help.q9Text2') }}</text>
+            <text class="help-page__card-text">{{ $t('help.q9LinkPrefix') }}<text class="help-page__card-link" @click="openMemberPayUrl">{{ MEMBER_PAY_URL }}</text></text>
+          </view>
+        </view>
       </view>
     </view>
   </view>
@@ -103,6 +113,9 @@ import { t } from '../../locale'
 
 useShare({ title: t('share.help') })
 
+/** 会员兑换 H5 端地址（bai 项目会员支付页，登录 bai 账号后兑换黑铁会员） */
+const MEMBER_PAY_URL = 'https://bai.wuzuniao.com/h5/pages/user/member-pay'
+
 // 复制 SMTP 配置教程链接到剪贴板
 function copySmtpLink() {
   const url = 'https://mp.weixin.qq.com/s/JNOseGYNjaFxWcTpERXnTQ'
@@ -115,6 +128,24 @@ function copySmtpLink() {
       uni.showToast({ title: t('common.copyFailed'), icon: 'none' })
     }
   })
+}
+
+// 会员兑换地址：H5 端新标签打开，小程序/App 端复制到剪贴板（无法直接打开外部 H5）
+function openMemberPayUrl() {
+  // #ifdef H5
+  window.open(MEMBER_PAY_URL, '_blank')
+  // #endif
+  // #ifndef H5
+  uni.setClipboardData({
+    data: MEMBER_PAY_URL,
+    success: () => {
+      uni.showToast({ title: t('common.copySuccess'), icon: 'success' })
+    },
+    fail: () => {
+      uni.showToast({ title: t('common.copyFailed'), icon: 'none' })
+    }
+  })
+  // #endif
 }
 </script>
 
@@ -187,6 +218,8 @@ function copySmtpLink() {
 .help-page__card-link {
   color: var(--color-link);
   text-decoration: underline;
+  /* URL 无空格断点，允许任意字符处折行，避免长链接溢出卡片 */
+  word-break: break-all;
 }
 
 /* ===== 平板/折叠屏断点（≥768px）=====

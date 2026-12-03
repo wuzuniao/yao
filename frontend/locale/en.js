@@ -661,7 +661,13 @@ export default {
       'Only available on the App. On the Notification Methods page, authorize and enable "App push," then add "App push" as a notification method in your check-in plan.',
     q8Text2:
       'Currently, an "App push" is delivered to the phone notification bar only while the App is running in the foreground. Offline push delivery will be added in a later update.',
-    q8Text3: 'So far it has only been tested on Android.'
+    q8Text3: 'So far it has only been tested on Android.',
+    q9Title: 'How do I become a member?',
+    q9Text1:
+      'Search for the WeChat mini program "Wuzuniao Poetry Learning Assistant" and read books there to earn copper coins. Once you have saved up one gold coin, you can redeem a one-month Iron membership for free on the H5 site.',
+    q9Text2:
+      'Wuzuniao Poetry Learning Assistant: a local book reader that lets you read any local book with no restrictions.',
+    q9LinkPrefix: 'H5 URL: '
   },
 
   // ===== Contact page =====
