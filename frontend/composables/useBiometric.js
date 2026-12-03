@@ -46,6 +46,9 @@ export const ERR_MSG_EMPTY = 'wz_biometric_vault:empty'
 /** 插件错误 message 的用户取消标记（系统指纹框取消/锁定） */
 export const ERR_MSG_CANCEL = 'wz_biometric_vault:cancel'
 
+/** UUID v4 格式（与 auth 后端 device_id 校验一致），用于识别并重建历史脏数据 */
+const UUID_V4_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+
 // 生成或读取本地设备 UUID（首次登录时生成并持久化）
 function getDeviceId() {
   let id = ''
@@ -54,6 +57,8 @@ function getDeviceId() {
   } catch (e) {
     id = ''
   }
+  // 旧版本生成的 ID 可能非标准 UUID（历史拼接错误），校验失败则重新生成
+  if (id && !UUID_V4_RE.test(id)) id = ''
   if (!id) {
     // 简易 UUID v4 生成（App 端 crypto.getRandomValues 可用优先）
     try {
@@ -64,7 +69,7 @@ function getDeviceId() {
         b[6] = (b[6] & 0x0f) | 0x40
         b[8] = (b[8] & 0x3f) | 0x80
         const h = (n) => b[n].toString(16).padStart(2, '0')
-        id = `${h(0)}${h(1)}${h(2)}${h(3)}-${h(4)}${h(5)}-${h(6)}${h(7)}-${h(8)}${h(9)}-${h(10)}${h(11)}${h(12)}${h(13)}-${h(14)}${h(15)}`
+        id = `${h(0)}${h(1)}${h(2)}${h(3)}-${h(4)}${h(5)}-${h(6)}${h(7)}-${h(8)}${h(9)}-${h(10)}${h(11)}${h(12)}${h(13)}${h(14)}${h(15)}`
       } else {
         id = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
           const r = (Math.random() * 16) | 0

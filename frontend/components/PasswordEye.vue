@@ -6,7 +6,9 @@
       <view class="pwd-eye__pupil"></view>
     </view>
     <!-- 闭眼：向下弯曲的闭合弧线（密码隐藏） -->
-    <view v-else class="pwd-eye__closed"></view>
+    <view v-else class="pwd-eye__closed">
+      <view class="pwd-eye__closed-arc"></view>
+    </view>
   </view>
 </template>
 
@@ -55,14 +57,22 @@ defineProps({
   background: var(--color-text-secondary);
 }
 
-/* ===== 闭眼：向下弯曲的闭合弧线（仅下边框 + 下圆角）
-   垂直半径用 70%（非 100%），让弧线更平缓、弧度更小，左右对称 */
+/* ===== 闭眼：向下弯曲的闭合弧线 =====
+   实现：整圆仅露出下半部分（overflow 裁剪），弧线由完整边框绘制。
+   不用 border-top: none 的单边描边写法——鸿蒙（ArkUI）下整圈边框都不渲染，
+   会导致默认闭眼图标不可见（元素占位可点击但空白）。 */
 .pwd-eye__closed {
   width: 44rpx;
   height: 22rpx;
+  overflow: hidden;
+}
+
+.pwd-eye__closed-arc {
+  width: 44rpx;
+  height: 44rpx;
+  margin-top: -22rpx;
   border: 3rpx solid var(--color-text-secondary);
-  border-top: none;
-  border-radius: 0 0 50% 50% / 0 0 70% 70%;
+  border-radius: 50%;
   box-sizing: border-box;
 }
 
@@ -87,6 +97,12 @@ defineProps({
   .pwd-eye__closed {
     width: 22px;
     height: 11px;
+  }
+
+  .pwd-eye__closed-arc {
+    width: 22px;
+    height: 22px;
+    margin-top: -11px;
     border-width: 1.5px;
   }
 }
