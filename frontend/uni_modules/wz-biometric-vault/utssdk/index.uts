@@ -1,0 +1,40 @@
+/**
+ * wz-biometric-vault — iOS 回退实现（不参与密钥库加密）
+ * --------------------------------------------------------------------------
+ * 与 jin 项目一致：iOS 无 Keystore/HUKS 等价物接入，凭证明文存本应用沙箱，
+ * 指纹验证仍由页面层 uni.startSoterAuthentication（Soter）完成后再读取明文。
+ *
+ * 为避免 UTS 插件在 iOS Swift 端调用 uni 存储接口的兼容性风险，明文凭证的
+ * 读写/清除统一由 composables/useBiometric.js 的 JS 层完成；本文件只提供
+ * 平台判别与统一接口占位实现。Android/鸿蒙构建优先命中 app-android、
+ * app-harmony 平台目录，不会走本文件。
+ */
+
+/** iOS 为明文存储，不参与密钥库加密（调用方据此走「Soter + JS uni storage」路径） */
+export function isVaultEncrypted(): boolean {
+	return false
+}
+
+/** iOS 明文凭证是否存在由 JS 层判断，本函数仅为统一接口占位 */
+export function hasVaultToken(): boolean {
+	return false
+}
+
+/** iOS 明文凭证写入由 JS 层负责，本函数仅为统一接口占位（正常流程不会调用） */
+export function encryptAndStore(plainToken: string): Promise<void> {
+	return new Promise<void>((resolve, reject) => {
+		reject(new Error('wz_biometric_vault:plain mode'))
+	})
+}
+
+/** iOS 明文凭证读取由 JS 层负责（Soter 验证通过后），本函数仅为统一接口占位 */
+export function decryptWithBiometric(title: string): Promise<string> {
+	return new Promise<string>((resolve, reject) => {
+		reject(new Error('wz_biometric_vault:plain mode'))
+	})
+}
+
+/** iOS 明文凭证清除由 JS 层负责，本函数仅为统一接口占位 */
+export function clearVault(): void {
+	// iOS 不涉及插件密文，无需清理
+}

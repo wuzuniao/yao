@@ -406,6 +406,8 @@ import {
   setPassword,
   bindEmail,
   getUserInfo,
+  issueBiometric,
+  revokeBiometric,
 } from '../../api/modules/user'
 import heiAvatar from '../../assets/images/touxiang/hei.png'
 import hongAvatar from '../../assets/images/touxiang/hong.png'
@@ -492,6 +494,8 @@ const showTheme = computed(() => !!userStore.userInfo?.roles?.includes('admin'))
 const biometric = useBiometric()
 const biometricSupported = ref(false)
 const biometricEnabled = ref(false)
+/** 开启流程（指纹验证 → 签发 → 加密落盘）进行中标记，防重复点击重入 */
+const biometricToggling = ref(false)
 // #endif
 // #ifdef APP
 // 指纹登录开关是否展示：设备支持指纹且页面处于已登录状态
@@ -980,26 +984,57 @@ function toggleLanguage() {
   languageStore.setLanguage(languageIsEnglish.value ? 'zh-CN' : 'en')
 }
 
-// ===== App 端指纹登录开关切换（仅 App 端）=====
+// ===== App 端指纹登录开关切换（仅 App 端，对齐 jin）=====
 // #ifdef APP
 function toggleBiometric() {
   // 账号待删除状态下禁止操作
   if (isDeletionScheduled.value) return
   const next = !biometricEnabled.value
   if (next) {
-    // 开启：若本地无凭证，提示用户先使用账号密码登录一次以生成凭证
-    const hasToken = !!biometric.getBiometricToken()
-    if (!hasToken) {
-      biometricEnabled.value = false
-      uni.showToast({ title: t('profile.biometricNeedLogin'), icon: 'none' })
-      return
-    }
-    biometric.setEnabled(true)
-    biometricEnabled.value = true
+    // 开启：先弹系统级指纹验证（验证者是设备主人才放行），通过后凭登录态重新签发凭证
+    // （作废同设备旧凭证），前端密钥库加密落盘后置位开关
+    if (biometricToggling.value) return
+    biometricToggling.value = true
+    uni.showLoading({ title: t('auth.biometricVerifying'), mask: true })
+    biometric.authenticate(t('auth.biometricVerifyEnable')).then(() => {
+      issueBiometric({ device_id: biometric.getDeviceId() }).then((res) => {
+        const token = res && res.data && res.data.biometric_token
+        if (!token) {
+          biometricToggling.value = false
+          uni.hideLoading()
+          uni.showToast({ title: t('auth.biometricIssueFail'), icon: 'none' })
+          return
+        }
+        biometric.storeBiometricToken(token).then(() => {
+          biometric.setEnabled(true)
+          biometricEnabled.value = true
+          biometricToggling.value = false
+          uni.hideLoading()
+          uni.showToast({ title: t('auth.enableBiometricOk'), icon: 'success' })
+        }, (e) => {
+          biometricToggling.value = false
+          uni.hideLoading()
+          console.warn('指纹凭证加密存储失败', e)
+          uni.showToast({ title: t('auth.biometricIssueFail'), icon: 'none' })
+        })
+      }, (e) => {
+        biometricToggling.value = false
+        uni.hideLoading()
+        console.warn('签发指纹登录凭证失败', e)
+        uni.showToast({ title: t('auth.biometricIssueFail'), icon: 'none' })
+      })
+    }, () => {
+      // 用户取消/指纹验证失败：不开启，静默（系统指纹框已呈现原因）
+      biometricToggling.value = false
+      uni.hideLoading()
+    })
   } else {
-    // 关闭：仅切换本地开关标记，不清理本地凭证、不撤销服务端凭证
-    // 用户主动关闭/打开指纹登录不主动清理本地信息，便于再次打开时无需重新账号密码登录；
-    // 退出登录时同样保留凭证，真正的凭证清理仅在注销账号时统一处理（关闭指纹 ≠ 退出登录）
+    // 关闭：撤销服务端凭证（失败不阻断本地关闭，凭证留服务端 14 天自然过期兜底）
+    // + 清除本地凭证（Android/鸿蒙密文、iOS 明文），重新开启经指纹验证重新签发
+    revokeBiometric({ device_id: biometric.getDeviceId() }).catch((e) => {
+      console.warn('撤销指纹登录凭证失败', e)
+    })
+    biometric.clearBiometricToken()
     biometric.setEnabled(false)
     biometricEnabled.value = false
   }

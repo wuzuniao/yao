@@ -1,0 +1,21 @@
+/**
+ * wz-biometric-vault 对外接口声明
+ * --------------------------------------------------------------------------
+ * 与 utssdk/index.uts（iOS 回退）及各平台实现（app-android / app-harmony）保持同签名。
+ * 调用方（composables/useBiometric.js）据此做平台无关调用：
+ *   - isVaultEncrypted：当前平台是否为密钥库加密存储（Android/鸿蒙 true，iOS false）
+ *   - hasVaultToken：本地是否存有凭证（密文或 iOS 明文）
+ *   - encryptAndStore：写入凭证（Android/鸿蒙加密、iOS 明文）
+ *   - decryptWithBiometric：Android/鸿蒙弹指纹授权并解密；iOS 回退实现不承担认证
+ *   - clearVault：清除凭证
+ */
+
+export function isVaultEncrypted(): boolean;
+
+export function hasVaultToken(): boolean;
+
+export function encryptAndStore(plainToken: string): Promise<void>;
+
+export function decryptWithBiometric(title: string): Promise<string>;
+
+export function clearVault(): void;

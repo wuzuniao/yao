@@ -334,6 +334,22 @@ export function revokeBiometric({ device_id }) {
 }
 
 /**
+ * 已登录状态下签发生物识别（指纹）登录凭证（开启指纹登录时调用）
+ * 前端先弹系统级指纹验证，通过后凭当前登录态重新签发，无需账号密码重登；
+ * 同用户同设备旧凭证作废，返回新明文 token 交客户端密钥库加密存储
+ * @param {Object} param0 签发参数
+ * @param {string} param0.device_id 设备标识（与凭证绑定）
+ */
+export function issueBiometric({ device_id }) {
+  return request({
+    url: '/api/v1/users/biometric-issue',
+    method: 'POST',
+    baseUrl: AUTH_BASE_URL,
+    data: { device_id }
+  })
+}
+
+/**
  * 退出登录（撤销全部令牌；前端需同步清除本地 accessToken/refreshToken/userInfo）
  */
 export function logout() {

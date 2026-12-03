@@ -1,0 +1,95 @@
+{
+	"id": "wz-biometric-vault",
+	"displayName": "指纹凭证保险箱",
+	"version": "1.0.0",
+	"description": "指纹登录凭证密码学保险箱：Android 经 Keystore RSA-OAEP（私钥 setUserAuthenticationRequired，解密须指纹授权）加密存储，鸿蒙经 HUKS 细粒度访问控制 AES-GCM（加密免认证、解密须指纹，新录指纹密钥自动失效）加密存储，明文不落任何存储；iOS 走根目录回退占位实现（明文凭证与 Soter 验证由 useBiometric.js 的 JS 层处理，与 jin 项目一致）。",
+	"keywords": [
+		"指纹",
+		"Keystore",
+		"BiometricPrompt",
+		"CryptoObject",
+		"HUKS",
+		"加密存储"
+	],
+	"repository": "",
+	"engines": {
+		"HBuilderX": "^4.31"
+	},
+	"dcloudext": {
+		"type": "uts",
+		"sale": {
+			"regular": {
+				"price": "0.00"
+			},
+			"sourcecode": {
+				"price": "0.00"
+			}
+		},
+		"contact": {
+			"qq": ""
+		},
+		"declaration": {
+			"ads": "无",
+			"data": "凭证密文仅存本应用私有目录（安卓 SharedPreferences/鸿蒙沙箱文件），不采集不上传任何数据",
+			"permissions": "USE_BIOMETRIC, USE_FINGERPRINT, ACCESS_BIOMETRIC"
+		},
+		"npmurl": "",
+		"darkmode": "√",
+		"i18n": "√",
+		"widescreen": "√"
+	},
+	"uni_modules": {
+		"dependencies": [],
+		"encrypt": [],
+		"platforms": {
+			"cloud": {
+				"tcb": "x",
+				"aliyun": "x",
+				"alipay": "x"
+			},
+			"client": {
+				"uni-app": {
+					"vue": {
+						"vue2": "-",
+						"vue3": "√"
+					},
+					"web": {
+						"safari": "-",
+						"chrome": "-"
+					},
+					"app": {
+						"vue": "√",
+						"nvue": "√",
+						"android": {
+							"extVersion": "1.0.0",
+							"minVersion": "21"
+						},
+						"ios": {
+							"extVersion": "1.0.0",
+							"minVersion": "12"
+						},
+						"harmony": {
+							"extVersion": "1.0.0",
+							"minVersion": "12"
+						}
+					},
+					"mp": {
+						"weixin": "-",
+						"alipay": "-",
+						"toutiao": "-",
+						"baidu": "-",
+						"kuaishou": "-",
+						"jd": "-",
+						"harmony": "-",
+						"qq": "-",
+						"lark": "-"
+					},
+					"quickapp": {
+						"huawei": "-",
+						"union": "-"
+					}
+				}
+			}
+		}
+	}
+}

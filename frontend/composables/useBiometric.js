@@ -3,24 +3,48 @@
  * 生物识别（指纹）登录 composable（仅 App 端，含 Android / iOS / HarmonyOS）
  * --------------------------------------------------------------------------
  * 平台宏用 APP 而非 APP-PLUS：APP-PLUS 不含鸿蒙，用它会导致鸿蒙端整个模块被剔除。
- * 鸿蒙端 Soter 三接口自 HBuilderX 4.31 起原生支持（supportMode 同样返回 fingerPrint），
- * 但必须在 harmony-configs/entry/src/main/module.json5 声明 ohos.permission.ACCESS_BIOMETRIC，
- * 否则接口调用直接失败（鸿蒙权限不写在 manifest.json，写在 harmony-configs 增量配置目录）。
- * Android 端另需在 manifest.json 的 app-plus.distribute.android 勾选指纹权限。
- * - 设备指纹能力检测：checkIsSupportSoterAuthentication + checkIsSoterEnrolledInDevice
- * - 指纹验证：uni.startSoterAuthentication（authContent 文案已确认为「指纹验证已登录」）
- * - 本地凭证存储：biometric_token 直接存本地（高熵随机串 + 绑定 device_id，泄露仅限本机可用）
- *   · biometric_token 由后端 secrets.token_hex(32) 生成（256-bit 熵），本身已是安全凭证
- *   · 后端校验 token 与 device_id 绑定关系，跨设备无法复用
- *   · uni storage 在 App 端为应用沙箱，其他应用无法访问
- *   · 此前用 PBKDF2+AES-256-GCM 加密存储，但 @noble/ciphers 在 App 端 5+ 引擎静默失败，
- *     try-catch 吞异常导致凭证从未写入，指纹登录闭环断裂；改用直接存储确保可用
- * - 注意：device_id 由本地生成并持久化，登录/续期/指纹登录时一并传给后端做绑定校验
+ *
+ * 凭证安全分档（与 jin 项目一致，Android/鸿蒙为真加密，iOS 维持明文现状）：
+ * - Android：凭证经 wz-biometric-vault 插件以 Keystore RSA 公钥加密存
+ *   SharedPreferences（公钥软件加密无须授权；私钥 setUserAuthenticationRequired=true，
+ *   解密须经 BiometricPrompt/FingerprintManager CryptoObject 指纹授权），明文不落任何存储。
+ * - 鸿蒙：凭证经插件以 HUKS 细粒度访问控制 AES-GCM 密钥加密存沙箱文件
+ *   （KEY_AUTH_PURPOSE=DECRYPT——加密无须指纹、解密须经 userAuth 指纹认证，
+ *   新录指纹密钥自动失效），明文不落任何存储；需 harmony-configs 声明
+ *   ohos.permission.ACCESS_BIOMETRIC。
+ * - iOS：维持系统 Soter 指纹验证（authenticate）+ 凭证明文存本地沙箱
+ *   （uni storage，TOKEN_KEY）——无 Keystore 等价物接入，安防强度与 jin 一致。
+ *
+ * 流程（对齐 jin）：
+ * - 账号密码登录：auth 响应携带 biometric_token → storeBiometricToken 加密落盘
+ * - 开启指纹登录（登录页提示 / 个人信息页开关）：系统指纹验证通过 →
+ *   auth /biometric-issue 凭登录态重新签发 → 加密落盘 → 置位开关
+ * - 关闭指纹登录：auth /biometric-revoke 撤销服务端凭证 → 清除本地凭证（开关关闭）
+ * - 指纹一键登录：requestBiometricToken（指纹授权解密）→ auth /biometric-login
+ *
+ * 升级迁移：Android/鸿蒙旧版明文凭证（biometricToken）在首次检测到密文为空时
+ * 自动加密迁移并清理明文，避免老用户升级后指纹入口消失。
  */
 
+import {
+  isVaultEncrypted,
+  hasVaultToken,
+  encryptAndStore,
+  decryptWithBiometric,
+  clearVault
+} from '@/uni_modules/wz-biometric-vault'
+
 const DEVICE_ID_KEY = 'biometricDeviceId'
+/** 旧版明文凭证键：Android/鸿蒙仅用于升级迁移清理；iOS 仍作为明文存储键 */
 const TOKEN_KEY = 'biometricToken'
 const BIO_ENABLED_KEY = 'biometricEnabled'
+
+/** 插件错误 message 的失效标记（指纹重录/密文损坏，凭证已清须重新账密登录），供调用方匹配判断 */
+export const ERR_MSG_INVALIDATED = 'wz_biometric_vault:invalidated'
+/** 插件错误 message 的空凭证标记（本地无凭证），供调用方匹配判断 */
+export const ERR_MSG_EMPTY = 'wz_biometric_vault:empty'
+/** 插件错误 message 的用户取消标记（系统指纹框取消/锁定） */
+export const ERR_MSG_CANCEL = 'wz_biometric_vault:cancel'
 
 // 生成或读取本地设备 UUID（首次登录时生成并持久化）
 function getDeviceId() {
@@ -40,7 +64,7 @@ function getDeviceId() {
         b[6] = (b[6] & 0x0f) | 0x40
         b[8] = (b[8] & 0x3f) | 0x80
         const h = (n) => b[n].toString(16).padStart(2, '0')
-        id = `${h(0)}${h(1)}${h(2)}${h(3)}-${h(4)}${h(5)}-${h(6)}${h(7)}-${h(8)}${h(9)}-${h(10)}${h(11)}${h(12)}${h(13)}${h(14)}${h(15)}`
+        id = `${h(0)}${h(1)}${h(2)}${h(3)}-${h(4)}${h(5)}-${h(6)}${h(7)}-${h(8)}${h(9)}-${h(10)}${h(11)}${h(12)}${h(13)}-${h(14)}${h(15)}`
       } else {
         id = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
           const r = (Math.random() * 16) | 0
@@ -64,6 +88,15 @@ function getDeviceId() {
   return id
 }
 
+// 读取旧版明文凭证（Android/鸿蒙迁移清理用；iOS 明文凭证本身）
+function readLegacyPlainToken() {
+  try {
+    return uni.getStorageSync(TOKEN_KEY) || ''
+  } catch (e) {
+    return ''
+  }
+}
+
 export function useBiometric() {
   // 检测设备是否支持并已录入指纹
   function isAvailable() {
@@ -83,15 +116,19 @@ export function useBiometric() {
     })
   }
 
-  // 发起指纹验证（authContent 已确认为「指纹验证已登录」）
-  // 成功返回 { authMode, resultJSON, resultJSONSignature }，前端用于调用后端登录
-  function authenticate() {
+  /**
+   * 发起系统级指纹验证（App 全端），用于无需取回凭证的本地验证场景
+   * （个人信息页开启指纹登录开关 / 登录成功后提示开启：验证通过后才向 auth 签发凭证）
+   * 指纹登录场景不走本函数：Android 由插件 CryptoObject 指纹授权解密，
+   * 鸿蒙由插件 userAuth 指纹认证解密，iOS 由 requestBiometricToken 内部调用本函数。
+   * challenge（Soter 挑战因子）不传：本场景仅做本地验证，硬件签名结果无人消费；
+   * 传值会被 vivo 等安卓系统指纹弹窗原样显示为一串无意义数字。
+   */
+  function authenticate(content) {
     return new Promise((resolve, reject) => {
-      const challenge = String(Date.now())
       uni.startSoterAuthentication({
         requestAuthModes: ['fingerPrint'],
-        challenge,
-        authContent: '指纹验证已登录',
+        authContent: content,
         success: (res) => resolve(res),
         fail: (err) => reject(err)
       })
@@ -114,32 +151,95 @@ export function useBiometric() {
     }
   }
 
-  // 存储后端下发的 biometric_token（直接存储，高熵随机串 + device_id 绑定）
-  function storeBiometricToken(token) {
-    if (!token) return false
+  /**
+   * 本地是否存在可用指纹凭证（登录页指纹卡片/个人信息页开关的展示与开启前提）
+   * - Android/鸿蒙：密文存在即视为有凭证（可解密性待指纹授权时判定，失效时引导重新登录）
+   * - iOS：本地明文凭证存在（由 JS 层 uni storage 读写）
+   * - 升级迁移：Android/鸿蒙旧版明文凭证存在且密文为空时，先加密迁移再清理明文
+   */
+  async function hasBiometricCredential() {
+    if (!isVaultEncrypted()) return !!readLegacyPlainToken()
+    if (hasVaultToken()) {
+      // 已迁移：顺带清理可能残留的旧版明文（上次清理失败时兜底）
+      try {
+        uni.removeStorageSync(TOKEN_KEY)
+      } catch (e) {
+        // 清理失败不影响凭证存在性判断
+      }
+      return true
+    }
+    const legacy = readLegacyPlainToken()
+    if (!legacy) return false
     try {
-      uni.setStorageSync(TOKEN_KEY, token)
+      await encryptAndStore(legacy)
+      try {
+        uni.removeStorageSync(TOKEN_KEY)
+      } catch (e) {
+        // 明文清理失败不影响迁移结果（下次启动会再次覆盖加密）
+      }
       return true
     } catch (e) {
-      console.warn('存储生物识别凭证失败', e)
+      console.warn('迁移旧版指纹凭证失败', e)
       return false
     }
   }
 
-  // 读取本地 biometric_token（无则返回空串）
-  function getBiometricToken() {
-    try {
-      return uni.getStorageSync(TOKEN_KEY) || ''
-    } catch (e) {
-      return ''
+  /**
+   * 发起指纹验证并取回登录凭证（指纹登录流程唯一入口）
+   * - Android：插件 decryptWithBiometric——弹系统生物认证框（CryptoObject 绑定解密密钥），
+   *   指纹通过才解密返回；reject 的 message 含 ERR_MSG_INVALIDATED 表示凭证已失效
+   *   （指纹重录/密文损坏，密文已清），调用方引导重新账密登录
+   * - 鸿蒙：插件 decryptWithBiometric——解密会话挑战值经 userAuth 指纹认证（系统认证框），
+   *   认证通过才 finishSession 解密返回；错误前缀语义与 Android 一致
+   * - iOS：先系统 Soter 指纹验证，通过后读本地明文凭证
+   */
+  async function requestBiometricToken(title) {
+    if (!isVaultEncrypted()) {
+      await authenticate(title)
+      const token = readLegacyPlainToken()
+      if (!token) throw new Error(ERR_MSG_EMPTY)
+      return token
     }
+    return decryptWithBiometric(title)
   }
 
-  // 清除本地 biometric_token（供需要清理本地凭证的场景调用，不退出登录；
-  // 注意：用户在 profile 页主动关闭指纹登录时不再调用本方法，仅切换开关标记，
-  // 以便再次打开时无需重新账号密码登录。退出登录时也保留本地凭证，便于下次指纹一键登录；
-  // 真正清理仅在注销账号时统一处理）
+  /**
+   * 存储后端下发的 biometric_token（登录成功响应 / 开启开关签发后调用）
+   * - Android/鸿蒙：加密存储（明文不落存储），成功后清理旧版明文残留；失败抛错由调用方提示
+   * - iOS：明文存本地沙箱（与 jin 一致）
+   */
+  async function storeBiometricToken(token) {
+    if (!token) return
+    if (!isVaultEncrypted()) {
+      uni.setStorageSync(TOKEN_KEY, token)
+      return
+    }
+    // 服务端签发新凭证时已作废旧凭证：落盘前先清除旧密文与旧版明文，
+    // 确保加密失败时不残留可解出已失效凭证的密文
+    clearVault()
+    try {
+      uni.removeStorageSync(TOKEN_KEY)
+    } catch (e) {
+      // 旧版明文清理失败不影响加密存储主流程
+    }
+    await encryptAndStore(token)
+  }
+
+  /**
+   * 清除本地指纹凭证（关闭指纹登录/撤销凭证时调用）
+   * - Android/鸿蒙：清插件密文 + 旧版明文残留
+   * - iOS：清明文凭证
+   */
   function clearBiometricToken() {
+    if (!isVaultEncrypted()) {
+      try {
+        uni.removeStorageSync(TOKEN_KEY)
+      } catch (e) {
+        console.warn('清除生物识别凭证失败', e)
+      }
+      return
+    }
+    clearVault()
     try {
       uni.removeStorageSync(TOKEN_KEY)
     } catch (e) {
@@ -153,8 +253,9 @@ export function useBiometric() {
     authenticate,
     isEnabled,
     setEnabled,
+    hasBiometricCredential,
+    requestBiometricToken,
     storeBiometricToken,
-    getBiometricToken,
     clearBiometricToken
   }
 }

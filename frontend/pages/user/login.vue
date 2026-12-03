@@ -172,7 +172,7 @@ import { useGuideStore } from '../../store/modules/guide'
 import PasswordEye from '../../components/PasswordEye.vue'
 import { useShare } from '../../composables/useShare'
 import { useGuideTarget } from '../../composables/useGuideTarget'
-import { biometricLogin } from '../../api/modules/user'
+import { biometricLogin, issueBiometric } from '../../api/modules/user'
 import { t } from '../../locale'
 // 微信一键登录相关（仅微信小程序端使用）
 // #ifdef MP-WEIXIN
@@ -181,7 +181,7 @@ import wxIcon from '../../assets/images/dl_wx.png'
 // #endif
 // App 端生物识别（指纹）一键登录相关（仅 App 端使用）
 // #ifdef APP
-import { useBiometric } from '../../composables/useBiometric'
+import { useBiometric, ERR_MSG_INVALIDATED, ERR_MSG_EMPTY } from '../../composables/useBiometric'
 import { useThemeIcon } from '../../composables/useThemeIcon'
 import fingerprintIcon from '../../assets/images/dl_fingerprint.png'
 
@@ -229,7 +229,7 @@ onShow(async () => {
   // 否则默认账号密码登录；用户可临时切到指纹（switchMode('fingerprint')）
   // #ifdef APP
   const ok = await biometric.isAvailable()
-  const hasToken = !!biometric.getBiometricToken()
+  const hasToken = await biometric.hasBiometricCredential()
   const enabled = biometric.isEnabled()
   biometricVisible.value = ok && hasToken && enabled
   if (biometricVisible.value) {
@@ -373,39 +373,24 @@ async function handleLogin() {
     })
     // 4. 写入用户状态
     userStore.setUser(res.data)
-    // App 端：登录成功后若后端下发了生物识别凭证，则本地存储。
-    // 凭证存储不依赖开关状态（isEnabled），避免「未开启→不下发→开启时取不到凭证」死锁；
-    // 是否默认弹出指纹一键登录由 onShow 的 isEnabled() 判定。
+    // App 端：登录成功响应携带 biometric_token 时加密落盘（Android/鸿蒙系统密钥库，iOS 沙箱明文）。
+    // 存储不依赖开关状态（isEnabled），避免「未开启→不下发→开启时取不到凭证」死锁；
+    // 是否默认展示指纹一键登录由 onShow 的 isEnabled() 判定。加密失败不阻断登录。
     // #ifdef APP
     if (res.data && res.data.biometric_token) {
-      biometric.storeBiometricToken(res.data.biometric_token)
+      // 等待加密落盘完成再进入开启引导，避免「登录响应凭证」与「/biometric-issue 新凭证」
+      // 的异步写入顺序颠倒导致旧凭证覆盖新凭证（加密失败不阻断登录）
+      try {
+        await biometric.storeBiometricToken(res.data.biometric_token)
+      } catch (e) {
+        console.warn('指纹凭证加密存储失败', e)
+      }
     }
-    // 引导开启指纹登录：设备支持指纹且本地未开启时，弹窗询问是否开启
-    // 用户确认 → 置位开关，下次进登录页默认显示指纹一键登录
-    // 用户取消 → 仅提示登录成功，凭证已存、可在 profile 页随时开启
-    const _bioSupported = await biometric.isAvailable()
-    if (_bioSupported && !biometric.isEnabled()) {
-      uni.showModal({
-        title: t('auth.enableBiometric'),
-        content: t('auth.enableBiometricContent'),
-        confirmText: t('common.confirm'),
-        cancelText: t('common.cancel'),
-        success: (r) => {
-          if (r.confirm) {
-            biometric.setEnabled(true)
-            uni.showToast({ title: t('auth.enableBiometricOk'), icon: 'success' })
-          } else {
-            uni.showToast({ title: t('auth.loginSuccess'), icon: 'success' })
-          }
-          // 登录成功后推进新手引导（跳过注册页步骤，直接进入通知方式步骤）
-          guideStore.advanceOnLoginSuccess()
-          setTimeout(() => {
-            uni.redirectTo({ url: '/pages/index/settings' })
-          }, 1500)
-        }
-      })
-      return
-    }
+    uni.showToast({ title: t('auth.loginSuccess'), icon: 'success' })
+    // 对齐 jin：toast 自动关闭（1500ms）后再弹「是否开启指纹登录」，
+    // 避免 toast 与弹框并发（鸿蒙端实测原生崩溃风险）
+    promptBiometricAfterLogin()
+    return
     // #endif
     // 登录成功后推进新手引导（跳过注册页步骤，直接进入通知方式步骤）
     guideStore.advanceOnLoginSuccess()
@@ -515,7 +500,89 @@ function handleWechatLogin() {
 }
 // #endif
 
-// ===== App 端指纹一键登录（仅 App 端）：指纹验证 → 后端 biometric-login → 写入状态 → 跳转 =====
+// ===== App 端指纹登录辅助（仅 App 端）=====
+// #ifdef APP
+// 登录成功后的统一跳转（推进新手引导 + 跳转设置页）
+function navigateAfterLogin(delay = 0) {
+  guideStore.advanceOnLoginSuccess()
+  setTimeout(() => {
+    uni.redirectTo({ url: '/pages/index/settings' })
+  }, delay)
+}
+
+// 账密登录成功后提示开启指纹登录（设备支持指纹 + 开关未开启才提示）
+// 对齐 jin：延迟到 toast 自动关闭后再弹框；确认后走「指纹验证 → 签发 → 加密落盘」
+function promptBiometricAfterLogin() {
+  biometric.isAvailable().then((ok) => {
+    if (!ok || biometric.isEnabled()) {
+      navigateAfterLogin(2000)
+      return
+    }
+    setTimeout(() => {
+      uni.showModal({
+        title: t('auth.enableBiometric'),
+        content: t('auth.enableBiometricContent'),
+        confirmText: t('common.confirm'),
+        cancelText: t('common.cancel'),
+        success: (r) => {
+          if (r.confirm) {
+            enableBiometricWithAuth()
+          } else {
+            navigateAfterLogin(0)
+          }
+        }
+      })
+    }, 2000)
+  })
+}
+
+// 弹窗确认开启后的指纹验证链（与个人信息页开启开关同口径）：
+// 系统指纹验证 → auth /biometric-issue 凭登录态重新签发 → 加密落盘 → 置位开关
+function enableBiometricWithAuth() {
+  uni.showLoading({ title: t('auth.biometricVerifying'), mask: true })
+  biometric.authenticate(t('auth.biometricVerifyEnable')).then(() => {
+    issueBiometric({ device_id: biometric.getDeviceId() }).then((res) => {
+      const token = res && res.data && res.data.biometric_token
+      if (!token) {
+        uni.hideLoading()
+        uni.showToast({ title: t('auth.biometricIssueFail'), icon: 'none' })
+        navigateAfterLogin(2000)
+        return
+      }
+      biometric.storeBiometricToken(token).then(() => {
+        biometric.setEnabled(true)
+        uni.hideLoading()
+        uni.showToast({ title: t('auth.enableBiometricOk'), icon: 'success' })
+        navigateAfterLogin(2000)
+      }, (e) => {
+        console.warn('指纹凭证加密存储失败', e)
+        uni.hideLoading()
+        uni.showToast({ title: t('auth.biometricIssueFail'), icon: 'none' })
+        navigateAfterLogin(2000)
+      })
+    }, (e) => {
+      console.warn('签发指纹登录凭证失败', e)
+      uni.hideLoading()
+      uni.showToast({ title: t('auth.biometricIssueFail'), icon: 'none' })
+      navigateAfterLogin(2000)
+    })
+  }, () => {
+    // 用户取消/指纹验证失败：不开启，静默（系统指纹框已呈现原因）
+    uni.hideLoading()
+    navigateAfterLogin(0)
+  })
+}
+
+// 指纹链路错误信息提取：UTS 插件/系统 API 错误兼容字符串、UniError.errMsg 与 Error.message
+function bioErrorMessage(e) {
+  if (!e) return ''
+  if (typeof e === 'string') return e
+  if (e.errMsg) return e.errMsg
+  return e.message || ''
+}
+// #endif
+
+// ===== App 端指纹一键登录（仅 App 端）：指纹验证并解密凭证 → 后端 biometric-login → 写入状态 → 跳转 =====
 // #ifdef APP
 async function handleFingerprintLogin() {
   if (submitting.value) return
@@ -535,17 +602,12 @@ async function handleFingerprintLogin() {
     })
     return
   }
-  const token = biometric.getBiometricToken()
-  if (!token) {
-    // 本地凭证缺失（如清缓存），回退账号密码登录
-    loginMode.value = 'normal'
-    return
-  }
   submitting.value = true
-  uni.showLoading({ title: t('push.biometricAuthContent'), mask: true })
+  uni.showLoading({ title: t('auth.biometricVerifying'), mask: true })
   try {
-    // 1. 系统级指纹验证（未通过不会返回成功）
-    await biometric.authenticate()
+    // 1. 系统级指纹验证与凭证获取一体（Android CryptoObject 指纹授权解密 /
+    //    鸿蒙 userAuth 指纹认证解密 / iOS Soter 验证后读沙箱明文）
+    const token = await biometric.requestBiometricToken(t('auth.biometricLoginTitle'))
     // 2. 用本地凭证 + 设备标识调用后端指纹登录
     const res = await biometricLogin({
       token,
@@ -562,11 +624,20 @@ async function handleFingerprintLogin() {
   } catch (e) {
     uni.hideLoading()
     setTimeout(() => {
-      const errMsg = (e && e.errMsg) || ''
-      // 用户取消指纹验证（auth cancel）不提示错误，其余提示
-      if (!errMsg.includes('cancel') && !errMsg.includes('authenticate fail')) {
-        const msg = e.message || '指纹登录失败，请使用账号密码登录'
-        uni.showToast({ title: msg, icon: 'none' })
+      const msg = bioErrorMessage(e)
+      if (msg.includes(ERR_MSG_INVALIDATED)) {
+        // 指纹信息已变更/密文损坏：凭证已被插件清除，回退账号密码登录
+        biometricVisible.value = false
+        loginMode.value = 'normal'
+        uni.showToast({ title: t('auth.biometricInvalidated'), icon: 'none' })
+      } else if (msg.includes(ERR_MSG_EMPTY)) {
+        // 本地凭证缺失（如清缓存），回退账号密码登录
+        biometricVisible.value = false
+        loginMode.value = 'normal'
+      } else if (!msg.includes('cancel') && !msg.includes('authenticate fail')) {
+        // 用户取消指纹验证不提示错误；插件内部错误显示通用文案，服务端错误直接展示其提示
+        const title = msg.indexOf('wz_biometric_vault:') === 0 || !msg ? t('auth.biometricLoginFail') : msg
+        uni.showToast({ title, icon: 'none' })
       }
     }, 200)
   } finally {
