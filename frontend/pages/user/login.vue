@@ -10,15 +10,13 @@
       <view class="login-page__wechat-btn guide-target-wechat-login" @click="handleWechatLogin">
         <image class="login-page__wechat-icon" :src="wxIcon" mode="aspectFit" />
       </view>
-      <!-- 微信登录隐私勾选（独立于账号密码登录的隐私勾选） -->
+      <!-- 微信登录隐私勾选（独立于账号密码登录的隐私勾选；小程序端不展示外部协议链接，文案引导查看小程序自身隐私保护指引） -->
       <view class="login-page__remember login-page__remember--wechat" @click="toggleWechatAgree">
         <view class="login-page__checkbox" :class="{ 'login-page__checkbox--checked': wechatAgree }">
           <view v-if="wechatAgree" class="login-page__checkmark"></view>
         </view>
-        <text class="login-page__remember-text">{{ $t('auth.agreePrefix') }}</text>
-        <text class="login-page__agree-link" @click.stop="goAgreement">{{ $t('auth.agreementName') }}</text>
-        <text class="login-page__remember-text">{{ $t('auth.and') }}</text>
-        <text class="login-page__agree-link" @click.stop="goPrivacy">{{ $t('auth.privacyName') }}</text>
+        <text class="login-page__remember-text">{{ $t('auth.agreeReadPrefix') }}</text>
+        <text class="login-page__agree-link" @click.stop="openPrivacy">{{ $t('auth.privacyGuideName') }}</text>
       </view>
       <!-- 切换到账号密码登录引导（放大突出） -->
       <view class="login-page__switch" @click="switchMode('normal')">
@@ -40,9 +38,9 @@
           <view v-if="fingerprintAgree" class="login-page__checkmark"></view>
         </view>
         <text class="login-page__remember-text">{{ $t('auth.agreePrefix') }}</text>
-        <text class="login-page__agree-link" @click.stop="goAgreement">{{ $t('auth.agreementName') }}</text>
+        <text class="login-page__agree-link" @click.stop="openAgreement">{{ $t('auth.agreementName') }}</text>
         <text class="login-page__remember-text">{{ $t('auth.and') }}</text>
-        <text class="login-page__agree-link" @click.stop="goPrivacy">{{ $t('auth.privacyName') }}</text>
+        <text class="login-page__agree-link" @click.stop="openPrivacy">{{ $t('auth.privacyName') }}</text>
       </view>
       <!-- 切换到账号密码登录引导 -->
       <view class="login-page__switch" @click="switchMode('normal')">
@@ -112,10 +110,17 @@
             <view class="login-page__checkbox" :class="{ 'login-page__checkbox--checked': remember }">
               <view v-if="remember" class="login-page__checkmark"></view>
             </view>
+            <!-- #ifdef MP-WEIXIN -->
+            <!-- 小程序端不展示外部协议链接：文案引导查看小程序自身《用户隐私保护指引》 -->
+            <text class="login-page__remember-text">{{ $t('auth.agreeReadPrefix') }}</text>
+            <text class="login-page__agree-link" @click.stop="openPrivacy">{{ $t('auth.privacyGuideName') }}</text>
+            <!-- #endif -->
+            <!-- #ifndef MP-WEIXIN -->
             <text class="login-page__remember-text">{{ $t('auth.agreePrefix') }}</text>
-            <text class="login-page__agree-link" @click.stop="goAgreement">{{ $t('auth.agreementName') }}</text>
+            <text class="login-page__agree-link" @click.stop="openAgreement">{{ $t('auth.agreementName') }}</text>
             <text class="login-page__remember-text">{{ $t('auth.and') }}</text>
-            <text class="login-page__agree-link" @click.stop="goPrivacy">{{ $t('auth.privacyName') }}</text>
+            <text class="login-page__agree-link" @click.stop="openPrivacy">{{ $t('auth.privacyName') }}</text>
+            <!-- #endif -->
           </view>
           <view class="login-page__submit guide-target-login-submit" @click="handleLogin">
             <text class="login-page__submit-text">{{ $t('auth.login') }}</text>
@@ -157,7 +162,10 @@
  *  - 登录成功：写入 Pinia 用户状态 → 跳转 settings.vue
  *  - 微信一键登录：点击微信图标触发 wx.login → 后端换 openid → 写入状态 → 跳转
  *  - 底部提供注册入口，跳转 register.vue
- *  - 《隐私政策》文本可点击跳转 privacy.vue
+ *  - 协议查看入口分端（composables/useAgreement.js）：
+ *    小程序端不展示《服务协议》《隐私政策》外链，改引导查看小程序自身
+ *    《用户隐私保护指引》（wx.openPrivacyContract 直接打开）；
+ *    App/H5 端跳转站内协议页直接阅读全文，均不复制链接到剪贴板
  * 输入框 placeholder 聚焦交互复用 composables/usePlaceholder.js
  */
 import { reactive, ref } from 'vue'
@@ -172,6 +180,7 @@ import { useGuideStore } from '../../store/modules/guide'
 import PasswordEye from '../../components/PasswordEye.vue'
 import { useShare } from '../../composables/useShare'
 import { useGuideTarget } from '../../composables/useGuideTarget'
+import { openAgreement, openPrivacy } from '../../composables/useAgreement'
 import { biometricLogin, issueBiometric } from '../../api/modules/user'
 import { t } from '../../locale'
 // 微信一键登录相关（仅微信小程序端使用）
@@ -344,7 +353,13 @@ async function handleLogin() {
   if (!remember.value) {
     uni.showModal({
       title: t('common.tip'),
+      // #ifdef MP-WEIXIN
+      /* 小程序端不引导复制外部协议链接，改引导查看小程序自身隐私保护指引 */
+      content: t('auth.agreePrivacyMp'),
+      // #endif
+      // #ifndef MP-WEIXIN
       content: t('auth.agreePrivacy'),
+      // #endif
       confirmText: t('common.confirm'),
       cancelText: t('common.cancel'),
       success: (res) => {
@@ -424,7 +439,7 @@ function handleWechatLogin() {
   if (!wechatAgree.value) {
     uni.showModal({
       title: t('common.tip'),
-      content: t('auth.agreePrivacy'),
+      content: t('auth.agreePrivacyMp'),
       confirmText: t('common.confirm'),
       cancelText: t('common.cancel'),
       success: (res) => {
@@ -654,24 +669,6 @@ function goRegister() {
     }
   })
 }
-
-function goPrivacy() {
-  uni.navigateTo({
-    url: '/pages/user/privacy',
-    fail: () => {
-      uni.showToast({ title: t('common.navigateFailed'), icon: 'none' })
-    }
-  })
-}
-
-function goAgreement() {
-  uni.navigateTo({
-    url: '/pages/user/agreement',
-    fail: () => {
-      uni.showToast({ title: t('common.navigateFailed'), icon: 'none' })
-    }
-  })
-}
 </script>
 
 <style lang="scss">
@@ -850,6 +847,16 @@ function goAgreement() {
   align-items: center;
   height: 32rpx;
 }
+
+/* #ifdef MP-WEIXIN */
+/* 小程序端协议文案为《用户隐私保护指引》（长于原协议名），允许换行避免窄屏/英文裁切 */
+.login-page__remember {
+  height: auto;
+  min-height: 32rpx;
+  flex-wrap: wrap;
+  row-gap: 4rpx;
+}
+/* #endif */
 
 .login-page__checkbox {
   width: 32rpx;

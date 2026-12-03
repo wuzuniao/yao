@@ -141,10 +141,17 @@
             <view class="register-page__checkbox" :class="{ 'register-page__checkbox--checked': agreed }">
               <view v-if="agreed" class="register-page__checkmark"></view>
             </view>
+            <!-- #ifdef MP-WEIXIN -->
+            <!-- 小程序端不展示外部协议链接：文案引导查看小程序自身《用户隐私保护指引》 -->
+            <text class="register-page__agree-text">{{ $t('auth.agreeReadPrefix') }}</text>
+            <text class="register-page__agree-link" @click.stop="openPrivacy">{{ $t('auth.privacyGuideName') }}</text>
+            <!-- #endif -->
+            <!-- #ifndef MP-WEIXIN -->
             <text class="register-page__agree-text">{{ $t('auth.agreePrefix') }}</text>
-            <text class="register-page__agree-link" @click.stop="goAgreement">{{ $t('auth.agreementName') }}</text>
+            <text class="register-page__agree-link" @click.stop="openAgreement">{{ $t('auth.agreementName') }}</text>
             <text class="register-page__agree-text">{{ $t('auth.and') }}</text>
-            <text class="register-page__agree-link" @click.stop="goPrivacy">{{ $t('auth.privacyName') }}</text>
+            <text class="register-page__agree-link" @click.stop="openPrivacy">{{ $t('auth.privacyName') }}</text>
+            <!-- #endif -->
           </view>
 
           <!-- 注册按钮 -->
@@ -180,6 +187,10 @@
  *      · 未勾选 → 弹出确认弹窗（确认/取消）；确认则自动勾选并提交，取消则关闭弹窗
  *  - 注册按钮：前端校验通过后调用后端 /register 接口入库
  *  - 底部提供登录入口，跳转 login.vue
+ *  - 协议查看入口分端（composables/useAgreement.js）：
+ *    小程序端不展示《服务协议》《隐私政策》外链，改引导查看小程序自身
+ *    《用户隐私保护指引》（wx.openPrivacyContract 直接打开）；
+ *    App/H5 端跳转站内协议页直接阅读全文，均不复制链接到剪贴板
  * 输入框 placeholder 聚焦交互复用 composables/usePlaceholder.js
  */
 import { reactive, ref } from 'vue'
@@ -191,6 +202,7 @@ import { useInputLimit } from '../../composables/useInputLimit'
 import { sendRegisterCode, registerUser } from '../../api/modules/user'
 import { useShare } from '../../composables/useShare'
 import { useGuideTarget } from '../../composables/useGuideTarget'
+import { openAgreement, openPrivacy } from '../../composables/useAgreement'
 import { useGuideStore } from '../../store/modules/guide'
 import { t } from '../../locale'
 
@@ -395,7 +407,13 @@ function handleRegister() {
   if (!agreed.value) {
     uni.showModal({
       title: t('common.tip'),
+      // #ifdef MP-WEIXIN
+      /* 小程序端不引导复制外部协议链接，改引导查看小程序自身隐私保护指引 */
+      content: t('auth.agreePrivacyMp'),
+      // #endif
+      // #ifndef MP-WEIXIN
       content: t('auth.agreePrivacyOnly'),
+      // #endif
       confirmText: t('common.confirm'),
       cancelText: t('common.cancel'),
       success: (res) => {
@@ -450,24 +468,6 @@ function goLogin() {
   }
   // 带 mode=normal 直接展示账号密码登录卡片
   uni.navigateTo({ url: '/pages/user/login?mode=normal' })
-}
-
-function goPrivacy() {
-  uni.navigateTo({
-    url: '/pages/user/privacy',
-    fail: () => {
-      uni.showToast({ title: t('common.navigateFailed'), icon: 'none' })
-    }
-  })
-}
-
-function goAgreement() {
-  uni.navigateTo({
-    url: '/pages/user/agreement',
-    fail: () => {
-      uni.showToast({ title: t('common.navigateFailed'), icon: 'none' })
-    }
-  })
 }
 </script>
 
@@ -687,6 +687,14 @@ function goAgreement() {
   gap: 16rpx;
   padding-bottom: 16rpx;
 }
+
+/* #ifdef MP-WEIXIN */
+/* 小程序端协议文案为《用户隐私保护指引》（长于原协议名），允许换行避免窄屏/英文裁切 */
+.register-page__agree {
+  flex-wrap: wrap;
+  row-gap: 4rpx;
+}
+/* #endif */
 
 .register-page__checkbox {
   width: 32rpx;
