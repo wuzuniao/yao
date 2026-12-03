@@ -340,7 +340,22 @@ export default {
     selectedDate: '{monthName} {day}, {year}',
     weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
     countTimes: '{count} times',
-    crossDayTag: 'Yesterday'
+    crossDayTag: 'Yesterday',
+    tabMonth: 'Month',
+    tabYear: 'Year',
+    tabCustom: 'Custom',
+    overviewTitle: 'Check-in overview',
+    planCountLabel: 'Plans',
+    checkinCountLabel: 'Check-ins',
+    trendTitle: 'Check-in time trend',
+    trendNote: 'Vertical axis: first check-in time per reminder',
+    noData: 'No check-ins in the selected period',
+    rangeText: '{start} to {end}',
+    rangeTitle: 'Select custom range',
+    rangeStart: 'Start date',
+    rangeEnd: 'End date',
+    rangeInvalid: 'Start date cannot be later than end date',
+    rangeInvalidEnd: 'End date cannot be earlier than start date'
   },
 
   // ===== Home page (index.vue) =====

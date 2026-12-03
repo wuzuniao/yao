@@ -50,6 +50,19 @@ export function listMonthCheckins(year, month) {
 }
 
 /**
+ * 查询当前登录用户指定日期区间的打卡统计（用于记录页年/自定义粒度报表）
+ * @param {string} start 开始日期，格式 YYYY-MM-DD
+ * @param {string} end 结束日期，格式 YYYY-MM-DD
+ */
+export function getRangeStats(start, end) {
+  return request({
+    url: '/api/v1/checkins/range',
+    method: 'GET',
+    data: { start, end }
+  })
+}
+
+/**
  * 查询当前登录用户某天的打卡详情（user_id 由 JWT 提供，含计划提醒时间）
  * @param {string} date 日期，格式 YYYY-MM-DD
  */

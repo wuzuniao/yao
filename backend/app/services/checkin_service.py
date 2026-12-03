@@ -215,6 +215,147 @@ class CheckinService:
                 days.add(dt.day)
         return sorted(days)
 
+    async def list_range_stats(self, user_id: int, start_date: date, end_date: date) -> dict:
+        """
+        查询用户指定日期区间的打卡统计（用于记录页年/自定义粒度的总览与趋势图）
+        - 仅统计区间内存在打卡记录的计划（总览与趋势图口径一致）
+        - plans[].checkin_count：区间内该计划的打卡次数（含重复打卡）
+        - plans[].series：按计划当前提醒时间点拆分的趋势序列（每个提醒时间点一条折线）
+          - 打卡记录归属优先按 plan_time_id 匹配当前时间点；计划编辑会重建时间点（旧 ID 失效），
+            旧记录按打卡时刻与当前提醒时刻的最近（24 小时环形）距离归属
+          - series[].points：按日期去重的趋势点，取当日该时间点首次打卡时刻
+            （minutes=当日分钟数，time=HH:MM）
+        - 计划按 priority、创建时间升序返回，前端每个计划渲染一张图、每个时间点一条折线
+        """
+        range_start = datetime.combine(start_date, dt_time(0, 0, 0))
+        range_end = datetime.combine(end_date + timedelta(days=1), dt_time(0, 0, 0))
+        result = await self.db.execute(
+            select(
+                CheckinRecord.plan_id,
+                CheckinPlan.name,
+                CheckinRecord.plan_time_id,
+                CheckinRecord.actual_time,
+            )
+            .join(CheckinPlan, CheckinPlan.id == CheckinRecord.plan_id)
+            .where(
+                and_(
+                    CheckinRecord.user_id == user_id,
+                    CheckinRecord.actual_time >= range_start,
+                    CheckinRecord.actual_time < range_end,
+                )
+            )
+            .order_by(
+                CheckinPlan.priority.asc(),
+                CheckinPlan.created_at.asc(),
+                CheckinRecord.actual_time.asc(),
+            )
+        )
+        rows = result.all()
+        if not rows:
+            return {
+                "start_date": start_date.isoformat(),
+                "end_date": end_date.isoformat(),
+                "plan_count": 0,
+                "checkin_count": 0,
+                "plans": [],
+            }
+
+        # 计划当前提醒时间点（折线维度；按提醒时刻升序，前端每个时间点画一条折线）
+        plan_ids = {row.plan_id for row in rows}
+        times_result = await self.db.execute(
+            select(PlanNotificationTime)
+            .where(PlanNotificationTime.plan_id.in_(plan_ids))
+            .order_by(
+                PlanNotificationTime.plan_id.asc(),
+                PlanNotificationTime.notification_time.asc(),
+            )
+        )
+        times_by_plan: dict[int, list[PlanNotificationTime]] = {}
+        for nt in times_result.scalars().all():
+            times_by_plan.setdefault(nt.plan_id, []).append(nt)
+
+        plans: dict[int, dict] = {}
+        for plan_id, plan_name, plan_time_id, actual_time in rows:
+            info = plans.get(plan_id)
+            if info is None:
+                info = {
+                    "plan_id": plan_id,
+                    "plan_name": plan_name,
+                    "checkin_count": 0,
+                    "series_map": {
+                        nt.id: {
+                            "plan_time_id": nt.id,
+                            "notification_time": nt.notification_time.strftime("%H:%M"),
+                            "points": [],
+                            "point_dates": set(),
+                        }
+                        for nt in times_by_plan.get(plan_id, [])
+                    },
+                }
+                plans[plan_id] = info
+            info["checkin_count"] += 1
+            # 归属当前提醒时间点：plan_time_id 命中优先，未命中（编辑前的旧时间点）按最近时刻归属
+            series_map: dict[int, dict] = info["series_map"]
+            if not series_map:
+                continue
+            if plan_time_id in series_map:
+                series = series_map[plan_time_id]
+            else:
+                nearest_id = self._nearest_plan_time_id(
+                    times_by_plan[plan_id], actual_time.hour * 60 + actual_time.minute
+                )
+                series = series_map[nearest_id]
+            # 同一时间点同一天多次打卡只保留首次时刻作为趋势点
+            day_key = actual_time.date().isoformat()
+            if day_key not in series["point_dates"]:
+                series["point_dates"].add(day_key)
+                series["points"].append(
+                    {
+                        "date": day_key,
+                        "time": actual_time.strftime("%H:%M"),
+                        "minutes": actual_time.hour * 60 + actual_time.minute,
+                    }
+                )
+
+        plan_list = [
+            {
+                "plan_id": info["plan_id"],
+                "plan_name": info["plan_name"],
+                "checkin_count": info["checkin_count"],
+                "series": [
+                    {
+                        "plan_time_id": s["plan_time_id"],
+                        "notification_time": s["notification_time"],
+                        "points": s["points"],
+                    }
+                    for s in info["series_map"].values()
+                ],
+            }
+            for info in plans.values()
+        ]
+        return {
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat(),
+            "plan_count": len(plan_list),
+            "checkin_count": sum(item["checkin_count"] for item in plan_list),
+            "plans": plan_list,
+        }
+
+    @staticmethod
+    def _nearest_plan_time_id(times: list[PlanNotificationTime], minutes: int) -> int:
+        """
+        按打卡时刻与提醒时刻的环形最近距离选择归属的当前提醒时间点
+        - 距离按 24 小时闭环计算（如 00:05 与 23:30 相距 35 分钟），
+          使跨日补打记录归属到前一日晚间提醒
+        """
+
+        def distance(nt: PlanNotificationTime) -> int:
+            t = nt.notification_time.hour * 60 + nt.notification_time.minute
+            diff = abs(minutes - t)
+            return min(diff, 1440 - diff)
+
+        return min(times, key=distance).id
+
     async def list_day_detail(self, user_id: int, day_date: date) -> list[dict]:
         """
         查询用户某天的打卡详情（含计划提醒时间与跨日补打记录）

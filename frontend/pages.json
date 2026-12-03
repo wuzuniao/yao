@@ -11,7 +11,7 @@
       "path": "pages/index/record",
       "style": {
         "navigationStyle": "custom",
-        "navigationBarTitleText": "打卡记录 - 日历查看与按月统计"
+        "navigationBarTitleText": "打卡记录 - 日历与多粒度统计"
       }
     },
     {

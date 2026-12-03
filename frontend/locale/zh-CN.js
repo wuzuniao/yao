@@ -342,7 +342,22 @@ export default {
     selectedDate: '{month}月{day}日',
     weekdays: ['日', '一', '二', '三', '四', '五', '六'],
     countTimes: '共 {count} 次',
-    crossDayTag: '昨日补打'
+    crossDayTag: '昨日补打',
+    tabMonth: '月',
+    tabYear: '年',
+    tabCustom: '自定义',
+    overviewTitle: '打卡总览',
+    planCountLabel: '打卡计划',
+    checkinCountLabel: '打卡次数',
+    trendTitle: '打卡时间趋势',
+    trendNote: '纵轴为各提醒时间点当日首次打卡时间',
+    noData: '所选时间段暂无打卡记录',
+    rangeText: '{start} 至 {end}',
+    rangeTitle: '选择自定义区间',
+    rangeStart: '开始日期',
+    rangeEnd: '结束日期',
+    rangeInvalid: '开始日期不能晚于结束日期',
+    rangeInvalidEnd: '结束日期不能早于开始日期'
   },
 
   // ===== 首页（index.vue）=====

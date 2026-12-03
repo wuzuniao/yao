@@ -3,65 +3,233 @@
     <NoticeButton :has-notification="hasNotification" />
 
     <view class="record-page__main">
-      <view class="record-page__calendar">
-        <view class="record-page__calendar-header">
-          <view class="record-page__calendar-arrow-btn" @click="handlePrevMonth">
-            <view class="record-page__calendar-arrow record-page__calendar-arrow--left"></view>
-          </view>
-          <view class="record-page__calendar-title-group">
-            <picker mode="selector" :range="years" :value="yearIndex" @change="handleYearChange">
-              <view class="record-page__calendar-title-picker">
-                <text class="record-page__calendar-year">{{ $t('record.year', { year: currentYear }) }}</text>
-              </view>
-            </picker>
-            <picker mode="selector" :range="monthLabels" :value="monthIndex" @change="handleMonthChange">
-              <view class="record-page__calendar-title-picker">
-                <text class="record-page__calendar-month">{{ monthLabels[monthIndex] }}</text>
-              </view>
-            </picker>
-          </view>
-          <view class="record-page__calendar-arrow-btn" @click="handleNextMonth">
-            <view class="record-page__calendar-arrow record-page__calendar-arrow--right"></view>
-          </view>
-        </view>
-
-        <view class="record-page__calendar-weekdays">
-          <text v-for="(w, i) in weekdays" :key="i" class="record-page__calendar-weekday">{{ w }}</text>
-        </view>
-
-        <view class="record-page__calendar-grid">
-          <view
-            v-for="(day, index) in calendarDays"
-            :key="index"
-            class="record-page__calendar-cell"
-            @click="handleSelectDay(day)"
-          >
-            <template v-if="day">
-              <view
-                v-if="day.isToday"
-                class="record-page__calendar-today"
-                :class="{ 'record-page__calendar-today--active': day.isSelected }"
-              >
-                <text class="record-page__calendar-day-num record-page__calendar-day-num--selected">{{ day.date }}</text>
-              </view>
-              <view
-                v-else-if="day.isSelected"
-                class="record-page__calendar-selected"
-              >
-                <text class="record-page__calendar-day-num record-page__calendar-day-num--selected">{{ day.date }}</text>
-              </view>
+      <view class="record-page__top">
+        <!-- 粒度切换行：月 / 年 + 独立自定义按钮 -->
+        <view class="record-page__tabs">
+          <view class="record-page__tabs-group">
+            <view
+              class="record-page__tab"
+              :class="{ 'record-page__tab--active': activeTab === 'month' }"
+              @click="switchTab('month')"
+            >
               <text
-                v-else
-                class="record-page__calendar-day-num"
-              >{{ day.date }}</text>
-              <view v-if="day.checked" class="record-page__calendar-dot"></view>
-            </template>
+                class="record-page__tab-text"
+                :class="{ 'record-page__tab-text--active': activeTab === 'month' }"
+              >{{ $t('record.tabMonth') }}</text>
+            </view>
+            <view
+              class="record-page__tab"
+              :class="{ 'record-page__tab--active': activeTab === 'year' }"
+              @click="switchTab('year')"
+            >
+              <text
+                class="record-page__tab-text"
+                :class="{ 'record-page__tab-text--active': activeTab === 'year' }"
+              >{{ $t('record.tabYear') }}</text>
+            </view>
+          </view>
+          <view
+            class="record-page__custom-btn"
+            :class="{ 'record-page__custom-btn--active': activeTab === 'custom' }"
+            @click="switchTab('custom')"
+          >
+            <text
+              class="record-page__custom-text"
+              :class="{ 'record-page__custom-text--active': activeTab === 'custom' }"
+            >{{ $t('record.tabCustom') }}</text>
           </view>
         </view>
+
+        <!-- 统一的时间选择条：月 / 年 / 自定义均在卡片外，与年粒度同构 -->
+        <view class="record-page__period">
+          <!-- 月粒度：左右切换月份 + 年/月选择器 -->
+          <template v-if="activeTab === 'month'">
+            <view class="record-page__period-arrow-btn" @click="handlePrevMonth">
+              <view class="record-page__period-arrow record-page__period-arrow--left"></view>
+            </view>
+            <view class="record-page__period-title-group">
+              <picker mode="selector" :range="years" :value="yearIndex" @change="handleYearChange">
+                <view class="record-page__period-title-picker">
+                  <text class="record-page__period-title">{{ $t('record.year', { year: currentYear }) }}</text>
+                </view>
+              </picker>
+              <picker mode="selector" :range="monthLabels" :value="monthIndex" @change="handleMonthChange">
+                <view class="record-page__period-title-picker">
+                  <text class="record-page__period-title">{{ monthLabels[monthIndex] }}</text>
+                </view>
+              </picker>
+            </view>
+            <view class="record-page__period-arrow-btn" @click="handleNextMonth">
+              <view class="record-page__period-arrow record-page__period-arrow--right"></view>
+            </view>
+          </template>
+
+          <!-- 年粒度：左右切换年份 + 年份选择器 -->
+          <template v-else-if="activeTab === 'year'">
+            <view class="record-page__period-arrow-btn" @click="handlePrevYear">
+              <view class="record-page__period-arrow record-page__period-arrow--left"></view>
+            </view>
+            <picker mode="selector" :range="years" :value="yearIndex" @change="handleYearChange">
+              <view class="record-page__period-title-picker">
+                <text class="record-page__period-title">{{ $t('record.year', { year: currentYear }) }}</text>
+              </view>
+            </picker>
+            <view class="record-page__period-arrow-btn" @click="handleNextYear">
+              <view class="record-page__period-arrow record-page__period-arrow--right"></view>
+            </view>
+          </template>
+
+          <!-- 自定义：显示当前区间，单击直接打开起止日期选择弹窗 -->
+          <view v-else class="record-page__period-range" @click="openRangeDialog">
+            <text class="record-page__period-range-text">{{ customRangeText }}</text>
+          </view>
+        </view>
+
+        <!-- 月粒度：日历（标题时间选择已移至卡片外） -->
+        <view v-if="activeTab === 'month'" class="record-page__calendar">
+          <view class="record-page__calendar-weekdays">
+            <text v-for="(w, i) in weekdays" :key="i" class="record-page__calendar-weekday">{{ w }}</text>
+          </view>
+
+          <view class="record-page__calendar-grid">
+            <view
+              v-for="(day, index) in calendarDays"
+              :key="index"
+              class="record-page__calendar-cell"
+              @click="handleSelectDay(day)"
+            >
+              <template v-if="day">
+                <view
+                  v-if="day.isToday"
+                  class="record-page__calendar-today"
+                  :class="{ 'record-page__calendar-today--active': day.isSelected }"
+                >
+                  <text class="record-page__calendar-day-num record-page__calendar-day-num--selected">{{ day.date }}</text>
+                </view>
+                <view
+                  v-else-if="day.isSelected"
+                  class="record-page__calendar-selected"
+                >
+                  <text class="record-page__calendar-day-num record-page__calendar-day-num--selected">{{ day.date }}</text>
+                </view>
+                <text
+                  v-else
+                  class="record-page__calendar-day-num"
+                >{{ day.date }}</text>
+                <view v-if="day.checked" class="record-page__calendar-dot"></view>
+              </template>
+            </view>
+          </view>
+        </view>
+
+        <!-- 年 / 自定义粒度：总览卡片 + 趋势卡片 -->
+        <template v-else>
+          <view v-if="isLoadingStats" class="record-page__stats-loading">
+            <text class="record-page__stats-tip">{{ $t('common.loading') }}</text>
+          </view>
+          <view v-else-if="hasStatsError" class="record-page__stats-error" @click="loadRangeStats">
+            <text class="record-page__stats-error-text">{{ $t('common.loadFailedRetry') }}</text>
+          </view>
+          <template v-else>
+            <!-- 总览卡片：所选时间段内计划数与逐计划打卡次数 -->
+            <view class="record-page__overview-card">
+              <view class="record-page__card-head">
+                <text class="record-page__card-title">{{ $t('record.overviewTitle') }}</text>
+              </view>
+              <view class="record-page__overview-summary">
+                <view class="record-page__overview-metric">
+                  <text class="record-page__overview-value">{{ rangeStats.plan_count }}</text>
+                  <text class="record-page__overview-label">{{ $t('record.planCountLabel') }}</text>
+                </view>
+                <view class="record-page__overview-divider"></view>
+                <view class="record-page__overview-metric">
+                  <text class="record-page__overview-value">{{ rangeStats.checkin_count }}</text>
+                  <text class="record-page__overview-label">{{ $t('record.checkinCountLabel') }}</text>
+                </view>
+              </view>
+              <view v-if="rangeStats.plans.length > 0" class="record-page__overview-list">
+                <view
+                  v-for="(plan, index) in rangeStats.plans"
+                  :key="plan.plan_id"
+                  class="record-page__overview-item"
+                  :class="{ 'record-page__overview-item--bordered': index < rangeStats.plans.length - 1 }"
+                >
+                  <view class="record-page__overview-plan">
+                    <view
+                      class="record-page__series-dot"
+                      :class="'record-page__series--c' + ((index % chartColorCount) + 1)"
+                    ></view>
+                    <text class="record-page__overview-plan-name">{{ plan.plan_name }}</text>
+                  </view>
+                  <text class="record-page__overview-plan-count">{{ $t('record.countTimes', { count: plan.checkin_count }) }}</text>
+                </view>
+              </view>
+              <text v-else class="record-page__stats-empty">{{ $t('record.noData') }}</text>
+            </view>
+
+            <!-- 趋势卡片：每个计划一张图表，计划内每个提醒时间点一条绿色系折线 -->
+            <view v-if="rangeStats.plans.length === 0" class="record-page__trend-card">
+              <view class="record-page__card-head">
+                <text class="record-page__card-title">{{ $t('record.trendTitle') }}</text>
+                <text class="record-page__card-note">{{ $t('record.trendNote') }}</text>
+              </view>
+              <view class="record-page__stats-empty">{{ $t('record.noData') }}</view>
+            </view>
+            <view v-for="chart in planCharts" :key="chart.plan_id" class="record-page__trend-card">
+              <view class="record-page__card-head">
+                <text class="record-page__card-title">{{ chart.plan_name }}</text>
+                <text class="record-page__card-note">{{ $t('record.trendNote') }}</text>
+              </view>
+              <view class="record-page__legend">
+                <view v-for="item in chart.legend" :key="item.plan_time_id" class="record-page__legend-item">
+                  <view class="record-page__series-dot" :class="item.colorClass"></view>
+                  <text class="record-page__legend-text">{{ item.text }}</text>
+                </view>
+              </view>
+              <view class="record-page__chart">
+                <view class="record-page__chart-y">
+                  <text v-for="(label, index) in chart.yLabels" :key="'y' + index" class="record-page__chart-y-label">{{ label }}</text>
+                </view>
+                <view class="record-page__chart-main">
+                  <view class="record-page__chart-plot">
+                    <view
+                      v-for="line in chartGridLines"
+                      :key="'g' + line.top"
+                      class="record-page__chart-grid"
+                      :style="{ top: line.top }"
+                    ></view>
+                    <view
+                      v-for="(seg, index) in chart.segments"
+                      :key="'s' + index"
+                      class="record-page__chart-seg"
+                      :class="seg.colorClass"
+                      :style="seg.style"
+                    ></view>
+                    <view
+                      v-for="(dot, index) in chart.dots"
+                      :key="'d' + index"
+                      class="record-page__chart-dot"
+                      :class="dot.colorClass"
+                      :style="dot.style"
+                    ></view>
+                  </view>
+                  <view class="record-page__chart-x">
+                    <text
+                      v-for="(label, index) in xAxisLabels"
+                      :key="'x' + index"
+                      class="record-page__chart-x-label"
+                      :style="{ left: label.left }"
+                    >{{ label.text }}</text>
+                  </view>
+                </view>
+              </view>
+            </view>
+          </template>
+        </template>
       </view>
 
-      <!-- 当天打卡详情卡片（点击有打卡记录的日期时显示） -->
-      <view v-if="selectedDayDetail" class="record-page__list">
+      <!-- 月粒度：当天打卡详情卡片（点击有打卡记录的日期时显示） -->
+      <view v-if="activeTab === 'month' && selectedDayDetail" class="record-page__list">
         <view class="record-page__list-header">
           <image class="record-page__list-icon" :src="jiluXq" mode="aspectFit" />
           <text class="record-page__list-title">{{ selectedDateText }}</text>
@@ -112,6 +280,49 @@
     </view>
 
     <BottomNav active="record" />
+
+    <!-- 自定义区间选择弹窗（默认最近三个月，确认后重载报表） -->
+    <view v-if="showRangeDialog" class="record-page__range-mask" @click="closeRangeDialog">
+      <view class="record-page__range-dialog" @click.stop>
+        <text class="record-page__range-title">{{ $t('record.rangeTitle') }}</text>
+        <view class="record-page__range-row">
+          <text class="record-page__range-label">{{ $t('record.rangeStart') }}</text>
+          <picker
+            mode="date"
+            :value="rangeDraftStart"
+            :start="rangeMinDate"
+            :end="todayValue"
+            @change="handleRangeStartChange"
+          >
+            <view class="record-page__range-picker">
+              <text class="record-page__range-value">{{ rangeDraftStart }}</text>
+            </view>
+          </picker>
+        </view>
+        <view class="record-page__range-row">
+          <text class="record-page__range-label">{{ $t('record.rangeEnd') }}</text>
+          <picker
+            mode="date"
+            :value="rangeDraftEnd"
+            :start="rangeMinDate"
+            :end="todayValue"
+            @change="handleRangeEndChange"
+          >
+            <view class="record-page__range-picker">
+              <text class="record-page__range-value">{{ rangeDraftEnd }}</text>
+            </view>
+          </picker>
+        </view>
+        <view class="record-page__range-actions">
+          <view class="record-page__range-btn record-page__range-btn--cancel" @click="closeRangeDialog">
+            <text class="record-page__range-btn-text">{{ $t('common.cancel') }}</text>
+          </view>
+          <view class="record-page__range-btn record-page__range-btn--ok" @click="confirmRange">
+            <text class="record-page__range-btn-text record-page__range-btn-text--ok">{{ $t('common.confirm') }}</text>
+          </view>
+        </view>
+      </view>
+    </view>
   </view>
 </template>
 
@@ -119,14 +330,20 @@
 /**
  * 打卡记录页（record.vue）
  * --------------------------------------------------------------------------
- * 功能：展示用户当月打卡日历与当日打卡明细
+ * 功能：按粒度展示打卡记录（月历明细 / 年报 / 自定义区间报表）
  *  - 顶部通知按钮（NoticeButton）
- *  - 月历：
+ *  - 粒度切换行：月 / 年 Tab + 右侧独立「自定义」按钮
+ *  - 月粒度：
  *    - 年份选择器（picker，默认当前年份）
  *    - 月份选择器（picker，默认当前月份）
  *    - 动态生成当月日期（含月初前空格占位）
  *    - 已打卡日期下方显示小绿点
  *    - 点击日期选中，点击有打卡记录的日期显示详情卡片
+ *  - 年 / 自定义粒度（数据来自 GET /api/v1/checkins/range）：
+ *    - 年粒度支持年份 picker 与左右箭头切换，自定义区间默认最近三个月
+ *    - 总览卡片：所选时间段内的打卡计划数与逐计划打卡次数
+ *    - 趋势卡片：每个计划一张图表，横轴日期、纵轴当日打卡时间（HH:MM），
+ *      计划内每个提醒时间点一条绿色系折线
  *  - 当日明细：列出当天所有有效计划（在打卡日期范围内）的提醒时间及打卡状态
  *    - 页面加载时（onShow）自动查询并展示当天打卡详情（仅当已登录且查看当前月份时）
  *    - 其他日期需用户点击日期单元格才触发查询
@@ -137,13 +354,13 @@
  *    - 跨天补打行（is_cross_day）：前一日末次提醒在查看日凌晨的补打记录，置顶展示并带"昨日补打"标签
  *  - 底部固定导航栏（BottomNav），当前激活项为"记录"
  */
-import { ref, computed } from 'vue'
+import { ref, computed, nextTick, getCurrentInstance } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import NoticeButton from '../../components/NoticeButton.vue'
 import BottomNav from '../../components/BottomNav.vue'
 import { useUserStore } from '../../store/modules/user'
 import { useLanguageStore } from '../../store/modules/language'
-import { listMonthCheckins, listDayCheckins } from '../../api/modules/checkin'
+import { listMonthCheckins, listDayCheckins, getRangeStats } from '../../api/modules/checkin'
 import jiluXqIcon from '../../assets/images/jilu_xq.png'
 import jiluWcIcon from '../../assets/images/jilu_wc.png'
 import { useThemeIcon } from '../../composables/useThemeIcon'
@@ -183,6 +400,35 @@ const yearIndex = computed(() => years.value.indexOf(currentYear.value))
 // 月份选择器数据（1-12，用于索引与查询）
 const months = ref([...Array(12)].map((_, i) => i + 1))
 const monthIndex = computed(() => months.value.indexOf(currentMonth.value))
+
+// ===== 粒度切换（月 / 年 / 自定义） =====
+// 当前粒度：month=月历明细，year=年报，custom=自定义区间
+const activeTab = ref('month')
+// 折线颜色档位数量（与 global.scss 的 --color-chart-1..8 对应）
+const chartColorCount = 8
+
+// 自定义区间（默认最近三个月；结束日期不超过今天）
+const todayValue = formatDateValue(new Date())
+const customEnd = ref(todayValue)
+const customStart = ref(addMonths(todayValue, -3))
+
+// 自定义区间选择弹窗（草稿值，确定后才写回 customStart/customEnd）
+const showRangeDialog = ref(false)
+const rangeDraftStart = ref(customStart.value)
+const rangeDraftEnd = ref(customEnd.value)
+const rangeMinDate = '2000-01-01'
+
+// 年/自定义粒度的区间报表数据与加载状态
+const rangeStats = ref(createEmptyRangeStats())
+const isLoadingStats = ref(false)
+const hasStatsError = ref(false)
+// 请求序号：快速切换粒度/区间时丢弃过期响应
+let statsRequestSeq = 0
+
+// 图表绘图区实测尺寸（px，纯 CSS 折线定位基准）
+const chartWidth = ref(0)
+const chartHeight = ref(0)
+const instance = getCurrentInstance()
 
 // 当月有打卡记录的日期列表（从数据库加载）
 const checkedDays = ref([])
@@ -242,6 +488,139 @@ const calendarDays = computed(() => {
   return days
 })
 
+// ===== 年 / 自定义区间报表 =====
+
+// 当前粒度对应的查询区间（月粒度不参与区间报表）
+const activeRange = computed(() => {
+  if (activeTab.value === 'year') {
+    return { start: `${currentYear.value}-01-01`, end: `${currentYear.value}-12-31` }
+  }
+  return { start: customStart.value, end: customEnd.value }
+})
+
+// 区间天数（含首尾；用于横轴按日期等间距布点）
+const rangeDays = computed(() => {
+  if (activeTab.value === 'month') return 0
+  return daysBetween(activeRange.value.start, activeRange.value.end) + 1
+})
+
+// 自定义区间文案（时间选择条与弹窗共用）
+const customRangeText = computed(() => {
+  void languageStore.current
+  return t('record.rangeText', { start: customStart.value, end: customEnd.value })
+})
+
+// 单个计划图表的纵轴时间范围：按该计划全部折线数据点的当日分钟数自适应（上下留白，最小跨度 2 小时）
+function computeYDomain(seriesList) {
+  const minutes = []
+  for (const series of seriesList) {
+    for (const point of series.points) {
+      minutes.push(point.minutes)
+    }
+  }
+  if (minutes.length === 0) return { min: 0, max: 120 }
+  let min = Math.min(...minutes)
+  let max = Math.max(...minutes)
+  const padding = Math.max(30, Math.round((max - min) * 0.15))
+  min = Math.max(0, Math.floor((min - padding) / 15) * 15)
+  max = Math.min(1440, Math.ceil((max + padding) / 15) * 15)
+  if (max - min < 120) {
+    const center = Math.round((min + max) / 2 / 15) * 15
+    min = Math.max(0, center - 60)
+    max = Math.min(1440, min + 120)
+    if (max - min < 120) min = Math.max(0, max - 120)
+  }
+  return { min, max }
+}
+
+// 纵轴刻度文案（上→下 5 档，HH:MM）
+function computeYAxisLabels(domain) {
+  const labels = []
+  for (let i = 0; i < 5; i++) {
+    labels.push(formatMinutes(Math.round(domain.max - ((domain.max - domain.min) * i) / 4)))
+  }
+  return labels
+}
+
+// 横轴日期标签（最多 7 个，按日期等间距采样）
+const xAxisLabels = computed(() => {
+  const days = rangeDays.value
+  if (days <= 0) return []
+  const labels = []
+  const maxLabels = 7
+  for (let i = 0; i < maxLabels; i++) {
+    const index = days === 1 ? 0 : Math.round((i * (days - 1)) / (maxLabels - 1))
+    if (labels.some((item) => item.index === index)) continue
+    labels.push({
+      index,
+      left: `${(((index + 0.5) / days) * 100).toFixed(2)}%`,
+      text: formatMonthDay(addDaysToDateStr(activeRange.value.start, index))
+    })
+  }
+  return labels
+})
+
+// 图表横向网格线（5 条，含上下边框）
+const chartGridLines = [{ top: '0%' }, { top: '25%' }, { top: '50%' }, { top: '75%' }, { top: '100%' }]
+
+// 每个计划一张趋势图：图例/纵轴/折线段/数据点（计划内每个提醒时间点一条折线）
+// 折线段：相邻数据点用旋转线段连接（纯 CSS，规避小程序 canvas 原生层滚动漂移）
+const planCharts = computed(() => {
+  const width = chartWidth.value
+  const height = chartHeight.value
+  const days = rangeDays.value
+  const rangeStart = activeRange.value.start
+  return rangeStats.value.plans.map((plan) => {
+    const seriesList = plan.series || []
+    const domain = computeYDomain(seriesList)
+    const span = Math.max(1, domain.max - domain.min)
+    const totalPoints = seriesList.reduce((sum, series) => sum + series.points.length, 0)
+    // 点过多时仅保留折线；单点序列仍补圆点，避免该时间点在图中完全不可见
+    const showAllDots = totalPoints <= 240
+    const legend = []
+    const segments = []
+    const dots = []
+    seriesList.forEach((series, seriesIndex) => {
+      const colorClass = `record-page__series--c${(seriesIndex % chartColorCount) + 1}`
+      legend.push({
+        plan_time_id: series.plan_time_id,
+        colorClass,
+        text: series.notification_time
+      })
+      if (width <= 0 || height <= 0 || days <= 0) return
+      const points = series.points.map((point) => ({
+        x: ((daysBetween(rangeStart, point.date) + 0.5) / days) * width,
+        y: (1 - (point.minutes - domain.min) / span) * height
+      }))
+      for (let i = 0; i < points.length - 1; i++) {
+        const dx = points[i + 1].x - points[i].x
+        const dy = points[i + 1].y - points[i].y
+        const length = Math.sqrt(dx * dx + dy * dy)
+        const angle = (Math.atan2(dy, dx) * 180) / Math.PI
+        segments.push({
+          colorClass,
+          style: `left:${points[i].x.toFixed(1)}px;top:${(points[i].y - 1.5).toFixed(1)}px;width:${length.toFixed(1)}px;transform:rotate(${angle.toFixed(2)}deg);`
+        })
+      }
+      if (!showAllDots && points.length > 1) return
+      for (const point of points) {
+        dots.push({
+          colorClass,
+          style: `left:${(point.x - 4).toFixed(1)}px;top:${(point.y - 4).toFixed(1)}px;`
+        })
+      }
+    })
+    return {
+      plan_id: plan.plan_id,
+      plan_name: plan.plan_name,
+      legend,
+      yLabels: computeYAxisLabels(domain),
+      segments,
+      dots
+    }
+  })
+})
+
 // ===== 数据加载 =====
 
 // 加载当月打卡记录（获取有打卡的日期列表）
@@ -291,7 +670,127 @@ function retryLoadDay() {
   }
 }
 
+// ===== 区间报表加载（年 / 自定义） =====
+
+// 空报表结构（加载失败/未登录时占位）
+function createEmptyRangeStats() {
+  return { start_date: '', end_date: '', plan_count: 0, checkin_count: 0, plans: [] }
+}
+
+// 加载当前粒度的区间报表（年 / 自定义）
+async function loadRangeStats() {
+  if (activeTab.value === 'month') return
+  if (!userStore.userInfo) {
+    rangeStats.value = createEmptyRangeStats()
+    isLoadingStats.value = false
+    hasStatsError.value = false
+    chartWidth.value = 0
+    chartHeight.value = 0
+    return
+  }
+  const { start, end } = activeRange.value
+  const seq = ++statsRequestSeq
+  isLoadingStats.value = true
+  hasStatsError.value = false
+  chartWidth.value = 0
+  chartHeight.value = 0
+  try {
+    const res = await getRangeStats(start, end)
+    if (seq !== statsRequestSeq) return
+    if (res.code === 0 && res.data) {
+      rangeStats.value = res.data
+    } else {
+      throw new Error('统计数据异常')
+    }
+  } catch (e) {
+    if (seq !== statsRequestSeq) return
+    console.warn('加载区间打卡统计失败', e)
+    rangeStats.value = createEmptyRangeStats()
+    hasStatsError.value = true
+  } finally {
+    if (seq === statsRequestSeq) {
+      isLoadingStats.value = false
+      // 等视图渲染完成后再测量图表容器（否则宽高均为 0）；
+      // 小程序 setData 提交存在延迟，补一次延迟测量兜底
+      await nextTick()
+      setTimeout(measureChart, 80)
+      setTimeout(measureChart, 320)
+    }
+  }
+}
+
+// 测量趋势图绘图区尺寸（H5 用 DOM，小程序/App 用 createSelectorQuery）
+function measureChart() {
+  if (activeTab.value === 'month') return
+  // #ifdef H5
+  const el = document.querySelector('.record-page__chart-plot')
+  if (el && el.clientWidth > 0 && el.clientHeight > 0) {
+    chartWidth.value = el.clientWidth
+    chartHeight.value = el.clientHeight
+  }
+  // #endif
+  // #ifndef H5
+  uni.createSelectorQuery()
+    .in(instance.proxy)
+    .select('.record-page__chart-plot')
+    .boundingClientRect((rect) => {
+      if (rect && rect.width > 0 && rect.height > 0) {
+        chartWidth.value = rect.width
+        chartHeight.value = rect.height
+      }
+    })
+    .exec()
+  // #endif
+}
+
 // ===== 工具函数 =====
+
+// 日期对象 → YYYY-MM-DD（本地时间，避免 toISOString 的时区偏移）
+function formatDateValue(dateObj) {
+  const year = dateObj.getFullYear()
+  const month = String(dateObj.getMonth() + 1).padStart(2, '0')
+  const day = String(dateObj.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+// 日期字符串加减月份（日超出月末时收敛到月末）
+function addMonths(dateStr, months) {
+  const [year, month, day] = dateStr.split('-').map(Number)
+  const target = new Date(year, month - 1 + months, 1)
+  const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate()
+  target.setDate(Math.min(day, lastDay))
+  return formatDateValue(target)
+}
+
+// 日期字符串加减天数
+function addDaysToDateStr(dateStr, days) {
+  const [year, month, day] = dateStr.split('-').map(Number)
+  return formatDateValue(new Date(year, month - 1, day + days))
+}
+
+// 日期字符串 → UTC 毫秒（用于纯天数差计算，避免夏令时影响）
+function dateStrToUtc(dateStr) {
+  const [year, month, day] = dateStr.split('-').map(Number)
+  return Date.UTC(year, month - 1, day)
+}
+
+// 两个日期字符串相差天数（end - start）
+function daysBetween(startStr, endStr) {
+  return Math.round((dateStrToUtc(endStr) - dateStrToUtc(startStr)) / 86400000)
+}
+
+// 当日分钟数 → HH:MM
+function formatMinutes(minutes) {
+  const hour = Math.floor(minutes / 60)
+  const minute = minutes % 60
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+}
+
+// 日期字符串 → M/D
+function formatMonthDay(dateStr) {
+  const [, month, day] = dateStr.split('-').map(Number)
+  return `${month}/${day}`
+}
 
 // 格式化实际打卡时间（ISO 字符串 → HH:MM）
 // 后端返回上海时间字符串（如 "2026-07-02T14:30:00"），直接提取 HH:MM 部分
@@ -304,13 +803,99 @@ function formatActualTime(isoStr) {
 
 // ===== 事件处理 =====
 
+// 切换粒度（月 / 年 / 自定义）
+function switchTab(tab) {
+  if (activeTab.value === tab) return
+  activeTab.value = tab
+  if (tab === 'month') {
+    loadMonthCheckins()
+    // 保留上次选中的日期；首次进入当月视图时自动选中今天（与 onShow 行为一致）
+    if (userStore.userInfo && selectedDay.value === null) {
+      const today = new Date()
+      if (currentYear.value === today.getFullYear() && currentMonth.value === today.getMonth() + 1) {
+        selectedDay.value = today.getDate()
+        loadDayCheckins(today.getDate())
+      }
+    }
+  } else {
+    loadRangeStats()
+  }
+}
+
 // 年份选择
 function handleYearChange(e) {
   const idx = e.detail.value
   currentYear.value = years.value[idx]
+  // 年份变化后原选中的日期/明细已不属于当前月历，清空避免展示旧数据
   selectedDay.value = null
   dayRecords.value = []
+  if (activeTab.value === 'year') {
+    loadRangeStats()
+    return
+  }
   loadMonthCheckins()
+}
+
+// 上一年（年粒度）
+function handlePrevYear() {
+  if (currentYear.value <= years.value[0]) return
+  currentYear.value -= 1
+  selectedDay.value = null
+  dayRecords.value = []
+  loadRangeStats()
+}
+
+// 下一年（年粒度）
+function handleNextYear() {
+  if (currentYear.value >= years.value[years.value.length - 1]) return
+  currentYear.value += 1
+  selectedDay.value = null
+  dayRecords.value = []
+  loadRangeStats()
+}
+
+// 打开自定义区间弹窗（草稿从当前区间带入）
+function openRangeDialog() {
+  rangeDraftStart.value = customStart.value
+  rangeDraftEnd.value = customEnd.value
+  showRangeDialog.value = true
+}
+
+// 关闭自定义区间弹窗（不保存草稿）
+function closeRangeDialog() {
+  showRangeDialog.value = false
+}
+
+// 开始日期选择（不得晚于结束日期）
+function handleRangeStartChange(e) {
+  const value = e.detail.value
+  if (value > rangeDraftEnd.value) {
+    uni.showToast({ title: t('record.rangeInvalid'), icon: 'none' })
+    return
+  }
+  rangeDraftStart.value = value
+}
+
+// 结束日期选择（不得早于开始日期）
+function handleRangeEndChange(e) {
+  const value = e.detail.value
+  if (value < rangeDraftStart.value) {
+    uni.showToast({ title: t('record.rangeInvalidEnd'), icon: 'none' })
+    return
+  }
+  rangeDraftEnd.value = value
+}
+
+// 确认自定义区间并重载报表
+function confirmRange() {
+  if (rangeDraftStart.value > rangeDraftEnd.value) {
+    uni.showToast({ title: t('record.rangeInvalid'), icon: 'none' })
+    return
+  }
+  customStart.value = rangeDraftStart.value
+  customEnd.value = rangeDraftEnd.value
+  showRangeDialog.value = false
+  loadRangeStats()
 }
 
 // 月份选择
@@ -358,6 +943,11 @@ function handleSelectDay(day) {
 // ===== 生命周期 =====
 
 onShow(() => {
+  // 年 / 自定义粒度：刷新区间报表
+  if (activeTab.value !== 'month') {
+    loadRangeStats()
+    return
+  }
   loadMonthCheckins()
   // 页面加载时自动查询并展示当天打卡详情（仅当已登录且查看当前月份时）
   // 其他日期需用户点击日期单元格才触发查询
@@ -395,7 +985,502 @@ onShow(() => {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 64rpx;
+  /* 与年粒度报表卡片间距保持一致，月粒度日历与当日明细卡片同样使用 24rpx */
+  gap: 24rpx;
+}
+
+/* 粒度切换行与当前粒度内容（日历 / 报表卡片）同组，组内间距小于组间 */
+.record-page__top {
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+}
+
+/* ===== 粒度切换行（月 / 年 / 自定义） ===== */
+.record-page__tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.record-page__tabs-group {
+  display: flex;
+  align-items: center;
+  padding: 6rpx;
+  border-radius: 9999px;
+  background: var(--color-card-bg);
+  box-shadow: var(--shadow-card);
+}
+
+.record-page__tab {
+  padding: 14rpx 48rpx;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.record-page__tab--active {
+  background: var(--color-brand-bg);
+}
+
+.record-page__tab-text {
+  color: var(--color-text-secondary);
+  font-size: 28rpx;
+  line-height: 40rpx;
+  font-weight: 400;
+}
+
+.record-page__tab-text--active {
+  color: var(--color-brand-darker);
+  font-weight: 600;
+}
+
+.record-page__custom-btn {
+  padding: 14rpx 36rpx;
+  border-radius: 9999px;
+  background: var(--color-card-bg);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.record-page__custom-btn--active {
+  background: var(--color-brand-bg);
+}
+
+.record-page__custom-text {
+  color: var(--color-text-secondary);
+  font-size: 28rpx;
+  line-height: 40rpx;
+  font-weight: 500;
+}
+
+.record-page__custom-text--active {
+  color: var(--color-brand-darker);
+  font-weight: 600;
+}
+
+/* ===== 年 / 自定义粒度：区间选择条 ===== */
+.record-page__period {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  min-height: 72rpx;
+}
+
+.record-page__period-arrow-btn {
+  width: 72rpx;
+  height: 72rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.record-page__period-arrow {
+  width: 0;
+  height: 0;
+  border-top: 10rpx solid transparent;
+  border-bottom: 10rpx solid transparent;
+}
+
+.record-page__period-arrow--left {
+  border-right: 14rpx solid var(--color-text-primary);
+}
+
+.record-page__period-arrow--right {
+  border-left: 14rpx solid var(--color-text-primary);
+}
+
+/* 年月选择器标题组（月粒度） */
+.record-page__period-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.record-page__period-title-picker {
+  padding: 0 12rpx;
+  display: flex;
+  align-items: center;
+}
+
+.record-page__period-title {
+  color: var(--color-text-primary);
+  font-size: 44rpx;
+  line-height: 64rpx;
+  font-weight: 600;
+}
+
+.record-page__period-range {
+  padding: 12rpx 32rpx;
+  border-radius: 9999px;
+  background: var(--color-card-bg);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.record-page__period-range-text {
+  color: var(--color-text-primary);
+  font-size: 30rpx;
+  line-height: 44rpx;
+  font-weight: 600;
+}
+
+/* ===== 区间报表卡片（总览 / 趋势共用外观） ===== */
+.record-page__overview-card,
+.record-page__trend-card {
+  width: 100%;
+  padding: 40rpx 48rpx 48rpx;
+  box-sizing: border-box;
+  border-radius: 24rpx;
+  background: var(--color-card-bg);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+}
+
+.record-page__card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8rpx 16rpx;
+}
+
+.record-page__card-title {
+  color: var(--color-text-primary);
+  font-size: 34rpx;
+  line-height: 48rpx;
+  font-weight: 600;
+}
+
+.record-page__card-note {
+  color: var(--color-text-faded);
+  font-size: 24rpx;
+  line-height: 40rpx;
+  font-weight: 400;
+}
+
+.record-page__stats-loading,
+.record-page__stats-error {
+  width: 100%;
+  padding: 64rpx 0;
+  border-radius: 24rpx;
+  background: var(--color-card-bg);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.record-page__stats-tip {
+  color: var(--color-text-faded);
+  font-size: 28rpx;
+  line-height: 40rpx;
+}
+
+.record-page__stats-error-text {
+  color: var(--color-error-text);
+  font-size: 28rpx;
+  line-height: 40rpx;
+}
+
+.record-page__stats-empty {
+  padding: 32rpx 0;
+  color: var(--color-text-faded);
+  font-size: 28rpx;
+  line-height: 40rpx;
+  text-align: center;
+}
+
+/* ===== 总览卡片 ===== */
+.record-page__overview-summary {
+  display: flex;
+  align-items: center;
+  padding: 24rpx 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.record-page__overview-metric {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 12rpx;
+}
+
+.record-page__overview-value {
+  color: var(--color-text-primary);
+  font-size: 56rpx;
+  line-height: 72rpx;
+  font-weight: 600;
+}
+
+.record-page__overview-label {
+  color: var(--color-text-secondary);
+  font-size: 26rpx;
+  line-height: 40rpx;
+}
+
+.record-page__overview-divider {
+  width: 1px;
+  height: 56rpx;
+  background: var(--color-border);
+}
+
+.record-page__overview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.record-page__overview-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 16rpx 0;
+}
+
+.record-page__overview-item--bordered {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.record-page__overview-plan {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.record-page__series-dot {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.record-page__overview-plan-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-text-primary);
+  font-size: 30rpx;
+  line-height: 44rpx;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.record-page__overview-plan-count {
+  color: var(--color-text-secondary);
+  font-size: 26rpx;
+  line-height: 40rpx;
+  flex-shrink: 0;
+}
+
+/* ===== 趋势卡片 ===== */
+.record-page__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx 24rpx;
+}
+
+.record-page__legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.record-page__legend-text {
+  color: var(--color-text-secondary);
+  font-size: 24rpx;
+  line-height: 36rpx;
+}
+
+.record-page__chart {
+  display: flex;
+  align-items: flex-start;
+  padding-top: 8rpx;
+}
+
+.record-page__chart-y {
+  width: 88rpx;
+  height: 320rpx;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.record-page__chart-y-label {
+  color: var(--color-text-faded);
+  font-size: 20rpx;
+  line-height: 24rpx;
+  text-align: right;
+}
+
+.record-page__chart-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.record-page__chart-plot {
+  position: relative;
+  width: 100%;
+  height: 320rpx;
+}
+
+.record-page__chart-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.record-page__chart-seg {
+  position: absolute;
+  height: 3px;
+  border-radius: 9999px;
+  transform-origin: left center;
+}
+
+.record-page__chart-dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  border: 2px solid var(--color-card-bg);
+  box-sizing: border-box;
+}
+
+.record-page__chart-x {
+  position: relative;
+  height: 40rpx;
+  margin-top: 8rpx;
+}
+
+.record-page__chart-x-label {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  color: var(--color-text-faded);
+  font-size: 20rpx;
+  line-height: 32rpx;
+  white-space: nowrap;
+}
+
+/* 折线序列配色（绿色系 8 档，对应 global.scss 的 --color-chart-1..8） */
+.record-page__series--c1 { background-color: var(--color-chart-1); }
+.record-page__series--c2 { background-color: var(--color-chart-2); }
+.record-page__series--c3 { background-color: var(--color-chart-3); }
+.record-page__series--c4 { background-color: var(--color-chart-4); }
+.record-page__series--c5 { background-color: var(--color-chart-5); }
+.record-page__series--c6 { background-color: var(--color-chart-6); }
+.record-page__series--c7 { background-color: var(--color-chart-7); }
+.record-page__series--c8 { background-color: var(--color-chart-8); }
+
+/* ===== 自定义区间选择弹窗 ===== */
+/* 遮罩层级 998：须低于 H5 端 uni-app picker 弹出容器（z-index 999），
+   否则日期选择面板被压在遮罩下层无法点选 */
+.record-page__range-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--color-mask-40);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 998;
+}
+
+.record-page__range-dialog {
+  width: 600rpx;
+  padding: 40rpx;
+  box-sizing: border-box;
+  border-radius: 32rpx;
+  background: var(--color-card-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+}
+
+.record-page__range-title {
+  color: var(--color-text-primary);
+  font-size: 34rpx;
+  line-height: 48rpx;
+  font-weight: 600;
+}
+
+.record-page__range-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24rpx;
+}
+
+.record-page__range-label {
+  color: var(--color-text-secondary);
+  font-size: 28rpx;
+  line-height: 40rpx;
+}
+
+.record-page__range-picker {
+  padding: 16rpx 24rpx;
+  border-radius: 16rpx;
+  background: var(--color-card-bg-alt);
+}
+
+.record-page__range-value {
+  color: var(--color-text-primary);
+  font-size: 28rpx;
+  line-height: 40rpx;
+  font-weight: 500;
+}
+
+.record-page__range-actions {
+  display: flex;
+  gap: 24rpx;
+  margin-top: 8rpx;
+}
+
+.record-page__range-btn {
+  flex: 1;
+  height: 88rpx;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.record-page__range-btn--cancel {
+  background: var(--color-btn-cancel-bg);
+}
+
+.record-page__range-btn--ok {
+  background: var(--color-brand);
+}
+
+.record-page__range-btn-text {
+  color: var(--color-text-primary);
+  font-size: 30rpx;
+  line-height: 44rpx;
+  font-weight: 500;
+}
+
+.record-page__range-btn-text--ok {
+  color: var(--color-text-inverse);
+  font-weight: 600;
 }
 
 .record-page__calendar {
@@ -410,72 +1495,10 @@ onShow(() => {
   gap: 16rpx;
 }
 
-.record-page__calendar-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 72rpx;
-}
-
-.record-page__calendar-arrow-btn {
-  width: 46.8rpx;
-  height: 72rpx;
-  padding: 16rpx 16rpx 32rpx;
-  box-sizing: border-box;
-  border-radius: 9999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.record-page__calendar-arrow {
-  width: 0;
-  height: 0;
-  border-top: 6px solid transparent;
-  border-bottom: 6px solid transparent;
-}
-
-.record-page__calendar-arrow--left {
-  border-right: 7.4px solid var(--color-text-primary);
-}
-
-.record-page__calendar-arrow--right {
-  border-left: 7.4px solid var(--color-text-primary);
-}
-
-/* 年月选择器标题组 */
-.record-page__calendar-title-group {
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-}
-
-.record-page__calendar-title-picker {
-  display: flex;
-  align-items: center;
-}
-
-.record-page__calendar-year {
-  color: var(--color-text-primary);
-  font-size: 48rpx;
-  line-height: 64rpx;
-  font-weight: 600;
-  text-align: center;
-}
-
-.record-page__calendar-month {
-  color: var(--color-text-primary);
-  font-size: 48rpx;
-  line-height: 64rpx;
-  font-weight: 600;
-  text-align: center;
-}
-
 .record-page__calendar-weekdays {
   /* CSS Grid 7列等宽，列宽自适应卡片宽度，杜绝固定宽度导致的换行错位 */
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  padding-top: 16rpx;
 }
 
 .record-page__calendar-weekday {
@@ -737,35 +1760,201 @@ onShow(() => {
   }
   .record-page__main {
     padding: 105px 24px 0;
-    gap: 32px;
+    gap: 12px;
+  }
+  /* 粒度切换行与区间报表 */
+  .record-page__top {
+    gap: 12px;
+  }
+  .record-page__tabs-group {
+    padding: 3px;
+  }
+  .record-page__tab {
+    padding: 7px 24px;
+  }
+  .record-page__tab-text,
+  .record-page__custom-text {
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .record-page__custom-btn {
+    padding: 7px 18px;
+  }
+  .record-page__period {
+    min-height: 36px;
+    gap: 4px;
+  }
+  .record-page__period-arrow-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .record-page__period-arrow {
+    border-top-width: 5px;
+    border-bottom-width: 5px;
+  }
+  .record-page__period-arrow--left {
+    border-right-width: 7px;
+  }
+  .record-page__period-arrow--right {
+    border-left-width: 7px;
+  }
+  .record-page__period-title-group {
+    gap: 4px;
+  }
+  .record-page__period-title-picker {
+    padding: 0 6px;
+  }
+  .record-page__period-title {
+    font-size: 22px;
+    line-height: 32px;
+  }
+  .record-page__period-range {
+    padding: 6px 16px;
+  }
+  .record-page__period-range-text {
+    font-size: 15px;
+    line-height: 22px;
+  }
+  .record-page__overview-card,
+  .record-page__trend-card {
+    padding: 20px 24px 24px;
+    border-radius: 12px;
+    gap: 12px;
+  }
+  .record-page__card-head {
+    gap: 8px;
+  }
+  .record-page__card-title {
+    font-size: 17px;
+    line-height: 24px;
+  }
+  .record-page__card-note {
+    font-size: 12px;
+    line-height: 20px;
+  }
+  .record-page__stats-loading,
+  .record-page__stats-error {
+    padding: 32px 0;
+    border-radius: 12px;
+  }
+  .record-page__stats-tip,
+  .record-page__stats-error-text,
+  .record-page__stats-empty {
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .record-page__stats-empty {
+    padding: 16px 0;
+  }
+  .record-page__overview-summary {
+    padding: 12px 0;
+  }
+  .record-page__overview-metric {
+    gap: 6px;
+  }
+  .record-page__overview-value {
+    font-size: 28px;
+    line-height: 36px;
+  }
+  .record-page__overview-label {
+    font-size: 13px;
+    line-height: 20px;
+  }
+  .record-page__overview-divider {
+    height: 28px;
+  }
+  .record-page__overview-list {
+    gap: 4px;
+  }
+  .record-page__overview-item {
+    gap: 8px;
+    padding: 8px 0;
+  }
+  .record-page__overview-plan {
+    gap: 8px;
+  }
+  .record-page__series-dot {
+    width: 8px;
+    height: 8px;
+  }
+  .record-page__overview-plan-name {
+    font-size: 15px;
+    line-height: 22px;
+  }
+  .record-page__overview-plan-count {
+    font-size: 13px;
+    line-height: 20px;
+  }
+  .record-page__legend {
+    gap: 6px 12px;
+  }
+  .record-page__legend-item {
+    gap: 4px;
+  }
+  .record-page__legend-text {
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .record-page__chart {
+    padding-top: 4px;
+  }
+  .record-page__chart-y {
+    width: 44px;
+    height: 160px;
+  }
+  .record-page__chart-y-label {
+    font-size: 10px;
+    line-height: 12px;
+  }
+  .record-page__chart-plot {
+    height: 160px;
+  }
+  .record-page__chart-x {
+    height: 20px;
+    margin-top: 4px;
+  }
+  .record-page__chart-x-label {
+    font-size: 10px;
+    line-height: 16px;
+  }
+  .record-page__range-dialog {
+    width: 300px;
+    padding: 20px;
+    border-radius: 16px;
+    gap: 12px;
+  }
+  .record-page__range-title {
+    font-size: 17px;
+    line-height: 24px;
+  }
+  .record-page__range-row {
+    gap: 12px;
+  }
+  .record-page__range-label,
+  .record-page__range-value {
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .record-page__range-picker {
+    padding: 8px 12px;
+    border-radius: 8px;
+  }
+  .record-page__range-actions {
+    gap: 12px;
+    margin-top: 4px;
+  }
+  .record-page__range-btn {
+    height: 44px;
+  }
+  .record-page__range-btn-text {
+    font-size: 15px;
+    line-height: 22px;
   }
   /* 日历卡片 */
   .record-page__calendar {
     padding: 24px;
     border-radius: 12px;
     gap: 8px;
-  }
-  .record-page__calendar-header {
-    height: 36px;
-  }
-  .record-page__calendar-arrow-btn {
-    width: 23.4px;
-    height: 36px;
-    padding: 8px 8px 16px;
-  }
-  .record-page__calendar-title-group {
-    gap: 4px;
-  }
-  .record-page__calendar-year {
-    font-size: 24px;
-    line-height: 32px;
-  }
-  .record-page__calendar-month {
-    font-size: 24px;
-    line-height: 32px;
-  }
-  .record-page__calendar-weekdays {
-    padding-top: 8px;
   }
   .record-page__calendar-weekday {
     font-size: 12px;

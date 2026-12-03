@@ -116,6 +116,35 @@ async def list_month_checkins(
     }
 
 
+@router.get("/range", dependencies=[Depends(limit_authenticated)])
+async def get_range_stats(
+    start: str = Query(..., description="开始日期，格式 YYYY-MM-DD"),
+    end: str = Query(..., description="结束日期，格式 YYYY-MM-DD"),
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    查询当前登录用户指定日期区间的打卡统计（user_id 来自 JWT）
+    - 用于记录页「年 / 自定义」粒度的总览卡片与打卡时间趋势折线图
+    - 返回区间内有打卡记录的计划数、总打卡次数、逐计划打卡次数，
+      以及按提醒时间点拆分的每日首次打卡时刻（前端每个时间点渲染一条折线）
+    """
+    try:
+        start_date = datetime.strptime(start, "%Y-%m-%d").date()
+        end_date = datetime.strptime(end, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="日期格式不正确，应为 YYYY-MM-DD")
+    if end_date < start_date:
+        raise HTTPException(status_code=400, detail="结束日期不能早于开始日期")
+    service = CheckinService(db)
+    data = await service.list_range_stats(user_id, start_date, end_date)
+    return {
+        "code": 0,
+        "msg": "success",
+        "data": data,
+    }
+
+
 @router.get("/day", dependencies=[Depends(limit_authenticated)])
 async def list_day_checkins(
     date: str = Query(..., description="日期，格式 YYYY-MM-DD，如 2026-06-15"),

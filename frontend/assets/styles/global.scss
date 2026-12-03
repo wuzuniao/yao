@@ -120,6 +120,16 @@ page,
   --color-form-error: var(--palette-form-error);     /* 表单错误：边框/提示 */
   --color-warning: var(--palette-warning);           /* 警告：字符限制提示等 */
 
+  /* ----- 统计图表折线序列（固定绿色系：记录页年/自定义趋势图，一计划一色）----- */
+  --color-chart-1: #1b7f4b;
+  --color-chart-2: #2ea44f;
+  --color-chart-3: #4cbf6a;
+  --color-chart-4: #2f6c00;
+  --color-chart-5: #67c98a;
+  --color-chart-6: #3d9e6b;
+  --color-chart-7: #8fd694;
+  --color-chart-8: #1f5e3a;
+
   /* ----- 卡片 / 容器 ----- */
   --color-card-bg: var(--palette-neutral-0);         /* 卡片背景 */
   --color-card-bg-inverse: var(--palette-neutral-100); /* 反转卡片背景：会员深色卡（亮色主题取近黑，暗色主题取近白） */
