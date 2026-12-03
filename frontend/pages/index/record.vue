@@ -975,8 +975,8 @@ onShow(() => {
   background-color: var(--page-bg-color);
   position: relative;
   box-sizing: border-box;
-  /* padding-bottom 120px：BottomNav 高86px + bottom15px = 101px，留19px余量确保内容不被遮挡 */
-  padding-bottom: 240rpx;
+  /* padding-bottom 172rpx：BottomNav 高104rpx + bottom30rpx = 134rpx，留38rpx余量确保内容不被遮挡 */
+  padding-bottom: 172rpx;
 }
 
 .record-page__main {
@@ -1756,7 +1756,7 @@ onShow(() => {
 @media screen and (min-width: 768px) {
   /* 主容器内边距与间距 */
   .record-page {
-    padding-bottom: 120px;
+    padding-bottom: 86px;
   }
   .record-page__main {
     padding: 105px 24px 0;

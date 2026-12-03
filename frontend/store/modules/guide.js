@@ -52,6 +52,7 @@ export const useGuideStore = defineStore('guide', () => {
       target: 'settings-tab',
       stepNumber: 1,
       padding: 0,
+      shape: 'pill',
       key: 'settingsTab'
     },
     {
@@ -115,6 +116,7 @@ export const useGuideStore = defineStore('guide', () => {
       target: 'home-tab',
       stepNumber: 6,
       padding: 0,
+      shape: 'pill',
       key: 'homeTab'
     },
     {
@@ -134,6 +136,7 @@ export const useGuideStore = defineStore('guide', () => {
       target: 'settings-tab',
       stepNumber: 1,
       padding: 0,
+      shape: 'pill',
       key: 'settingsTab'
     },
     {
@@ -185,6 +188,7 @@ export const useGuideStore = defineStore('guide', () => {
       target: 'home-tab',
       stepNumber: 6,
       padding: 0,
+      shape: 'pill',
       key: 'homeTab'
     },
     {

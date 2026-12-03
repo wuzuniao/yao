@@ -96,36 +96,36 @@ function handleClick(type) {
   left: 50%;
   bottom: 30rpx;
   transform: translateX(-50%);
-  width: 702rpx;
-  height: 172rpx;
-  padding: 16rpx 51rpx;
+  /* 宽度随内容收缩（不固定宽度），避免三项之间出现大段空白 */
+  max-width: 702rpx;
+  height: 104rpx;
+  padding: 12rpx 14rpx;
   box-sizing: border-box;
   border-radius: 9999px;
   background: var(--color-card-bg);
-  box-shadow:
-    var(--shadow-popup),
-    inset 0 0 0 1px var(--color-border-card);
+  box-shadow: var(--shadow-popup);
   display: flex;
   align-items: center;
-  gap: 70rpx;
+  justify-content: center;
+  gap: 10rpx;
   z-index: 100;
 }
 
 .bottom-nav__item {
-  width: 152rpx;
-  height: 136rpx;
-  padding: 24rpx 48rpx;
+  /* 最小宽度兜底，避免可用宽度不足时文字被压缩成竖排 */
+  min-width: 168rpx;
+  height: 80rpx;
+  padding: 0 24rpx;
   box-sizing: border-box;
   border-radius: 9999px;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 8rpx;
+  gap: 10rpx;
 }
 
 .bottom-nav__item--active {
-  height: 132rpx;
   background: var(--color-brand-bg);
 }
 
@@ -153,6 +153,8 @@ function handleClick(type) {
   font-size: 28rpx;
   line-height: 40rpx;
   font-weight: 400;
+  /* 禁止换行，保证图标右侧单行显示 */
+  white-space: nowrap;
 }
 
 .bottom-nav__text--active {
@@ -165,19 +167,16 @@ function handleClick(type) {
 @media screen and (min-width: 768px) {
   .bottom-nav {
     bottom: 15px;
-    width: 351px;
-    height: 86px;
-    padding: 8px 25.5px;
-    gap: 35px;
+    max-width: 351px;
+    height: 52px;
+    padding: 6px 7px;
+    gap: 5px;
   }
   .bottom-nav__item {
-    width: 76px;
-    height: 68px;
-    padding: 12px 24px;
-    gap: 4px;
-  }
-  .bottom-nav__item--active {
-    height: 66px;
+    min-width: 84px;
+    height: 40px;
+    padding: 0 12px;
+    gap: 5px;
   }
   .bottom-nav__icon--home {
     width: 16px;

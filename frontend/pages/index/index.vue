@@ -1071,10 +1071,10 @@ onUnmounted(() => {
   margin-bottom: 16vh;
 }
 
-/* 未登录：内容区底部预留与记录页(.record-page padding-bottom:240rpx)一致的距离，
+/* 未登录：内容区底部预留与记录页(.record-page padding-bottom:172rpx)一致的距离，
    保证介绍卡片底部到导航栏顶部保持一定间距，不贴底 */
 .index-page__main-canvas--guest {
-  padding-bottom: 240rpx;
+  padding-bottom: 172rpx;
 }
 
 /* ===== 未登录欢迎卡片（首屏，点击词云区切换为介绍卡片） =====
@@ -1583,10 +1583,10 @@ onUnmounted(() => {
   padding: 32rpx 150rpx 0;
   box-sizing: border-box;
   /* margin-top:auto 将打卡按钮推至 main-canvas 底部；
-     margin-bottom 340rpx = 导航栏高172rpx + 底部偏移30rpx + 按钮距导航栏顶部138rpx，
-     使按钮位于整体中下部；小屏断点(max-height:700px)进一步压缩至 280rpx */
+     margin-bottom 272rpx = 导航栏高104rpx + 底部偏移30rpx + 按钮距导航栏顶部138rpx，
+     使按钮位于整体中下部；小屏断点(max-height:700px)进一步压缩至 212rpx */
   margin-top: auto;
-  margin-bottom: 340rpx;
+  margin-bottom: 272rpx;
 }
 
 .index-page__checkin-button {
@@ -1675,10 +1675,10 @@ onUnmounted(() => {
     margin-bottom: 1vh;
   }
   .index-page__checkin-shell {
-    /* padding-top 24rpx + margin-bottom 280rpx：压缩打卡按钮上下留白 */
-    /* margin-bottom 280rpx = 导航栏高172rpx + 底部偏移30rpx + 按钮距导航栏顶部78rpx */
+    /* padding-top 24rpx + margin-bottom 212rpx：压缩打卡按钮上下留白 */
+    /* margin-bottom 212rpx = 导航栏高104rpx + 底部偏移30rpx + 按钮距导航栏顶部78rpx */
     padding: 24rpx 150rpx 0;
-    margin-bottom: 280rpx;
+    margin-bottom: 212rpx;
   }
   .index-page__checkin-shell--empty {
     margin-top: auto;
@@ -1706,9 +1706,9 @@ onUnmounted(() => {
     padding: 105px 24px 0;
     gap: 24px;
   }
-  /* 未登录：底部间距与记录页平板 240rpx(=120px)保持一致 */
+  /* 未登录：底部间距与记录页平板 172rpx(=86px)保持一致 */
   .index-page__main-canvas--guest {
-    padding-bottom: 120px;
+    padding-bottom: 86px;
   }
 
   /* 已登录空状态：继续使用百分比距离控制上下留白，打卡按钮底部间距同步百分比 */
@@ -1906,8 +1906,8 @@ onUnmounted(() => {
   /* 打卡按钮区域：固定尺寸，居中显示 */
   .index-page__checkin-shell {
     padding: 24px 75px 0;
-    /* margin-bottom 201px = 导航栏高86px + 底部偏移15px + 按钮距导航栏顶部100px */
-    margin-bottom: 201px;
+    /* margin-bottom 167px = 导航栏高52px + 底部偏移15px + 按钮距导航栏顶部100px */
+    margin-bottom: 167px;
   }
   .index-page__checkin-button {
     width: 192px;

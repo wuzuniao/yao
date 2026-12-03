@@ -415,9 +415,9 @@ function goAgreement() {
   background-color: var(--page-bg-color);
   position: relative;
   box-sizing: border-box;
-  /* 底部留白与记录页一致：240rpx（BottomNav 高 + 余量），
+  /* 底部留白与记录页一致：172rpx（BottomNav 高 + 余量），
      使最后元素到导航栏顶部距离同记录页 */
-  padding-bottom: 240rpx;
+  padding-bottom: 172rpx;
 }
 
 .settings-page__main {
@@ -934,7 +934,7 @@ function goAgreement() {
 @media screen and (min-width: 768px) {
   /* 主容器内边距与间距 */
   .settings-page {
-    padding-bottom: 120px;
+    padding-bottom: 86px;
   }
   .settings-page__main {
     padding: 105px 24px 0;
