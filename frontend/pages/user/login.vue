@@ -162,7 +162,7 @@
  *  - 登录成功：写入 Pinia 用户状态 → 跳转 settings.vue
  *  - 微信一键登录：点击微信图标触发 wx.login → 后端换 openid → 写入状态 → 跳转
  *  - 底部提供注册入口，跳转 register.vue
- *  - 协议查看入口分端（composables/useAgreement.js）：
+ *  - 协议查看入口分端（pages/user/composables/useAgreement.js）：
  *    小程序端不展示《服务协议》《隐私政策》外链，改引导查看小程序自身
  *    《用户隐私保护指引》（wx.openPrivacyContract 直接打开）；
  *    App/H5 端跳转站内协议页直接阅读全文，均不复制链接到剪贴板
@@ -180,7 +180,7 @@ import { useGuideStore } from '../../store/modules/guide'
 import PasswordEye from '../../components/PasswordEye.vue'
 import { useShare } from '../../composables/useShare'
 import { useGuideTarget } from '../../composables/useGuideTarget'
-import { openAgreement, openPrivacy } from '../../composables/useAgreement'
+import { openAgreement, openPrivacy } from './composables/useAgreement'
 import { biometricLogin, issueBiometric } from '../../api/modules/user'
 import { t } from '../../locale'
 // 微信一键登录相关（仅微信小程序端使用）

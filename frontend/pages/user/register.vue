@@ -187,7 +187,7 @@
  *      · 未勾选 → 弹出确认弹窗（确认/取消）；确认则自动勾选并提交，取消则关闭弹窗
  *  - 注册按钮：前端校验通过后调用后端 /register 接口入库
  *  - 底部提供登录入口，跳转 login.vue
- *  - 协议查看入口分端（composables/useAgreement.js）：
+ *  - 协议查看入口分端（pages/user/composables/useAgreement.js）：
  *    小程序端不展示《服务协议》《隐私政策》外链，改引导查看小程序自身
  *    《用户隐私保护指引》（wx.openPrivacyContract 直接打开）；
  *    App/H5 端跳转站内协议页直接阅读全文，均不复制链接到剪贴板
@@ -202,7 +202,7 @@ import { useInputLimit } from '../../composables/useInputLimit'
 import { sendRegisterCode, registerUser } from '../../api/modules/user'
 import { useShare } from '../../composables/useShare'
 import { useGuideTarget } from '../../composables/useGuideTarget'
-import { openAgreement, openPrivacy } from '../../composables/useAgreement'
+import { openAgreement, openPrivacy } from './composables/useAgreement'
 import { useGuideStore } from '../../store/modules/guide'
 import { t } from '../../locale'
 
