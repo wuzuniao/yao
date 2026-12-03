@@ -80,7 +80,10 @@ class NotificationLogService:
             plans_result = await self.db.execute(
                 select(CheckinPlan)
                 .where(CheckinPlan.id.in_(plan_ids))
-                .options(selectinload(CheckinPlan.notification_times))
+                .options(
+                    selectinload(CheckinPlan.notification_times),
+                    selectinload(CheckinPlan.repeat_dates),
+                )
             )
             for plan in plans_result.scalars().all():
                 plans_map[plan.id] = plan

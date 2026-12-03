@@ -1,4 +1,4 @@
-from datetime import time
+from datetime import date, time, timedelta
 
 from sqlalchemy import select, delete, update, case, func
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,6 +8,7 @@ from ..models.plan import (
     CheckinPlan,
     PlanNotificationChannel,
     PlanNotificationTime,
+    PlanRepeatDate,
 )
 from ..models.checkin_record import CheckinRecord
 from ..models.notification_log import NotificationLog
@@ -47,7 +48,11 @@ class PlanService:
         result = await self.db.execute(
             select(CheckinPlan)
             .where(CheckinPlan.user_id == user_id)
-            .options(selectinload(CheckinPlan.notification_times), selectinload(CheckinPlan.channels))
+            .options(
+                selectinload(CheckinPlan.notification_times),
+                selectinload(CheckinPlan.channels),
+                selectinload(CheckinPlan.repeat_dates),
+            )
             .order_by(status_order.asc(), CheckinPlan.priority.asc(), CheckinPlan.created_at.desc())
         )
         return list(result.scalars().all())
@@ -57,7 +62,11 @@ class PlanService:
         result = await self.db.execute(
             select(CheckinPlan)
             .where(CheckinPlan.id == plan_id)
-            .options(selectinload(CheckinPlan.notification_times), selectinload(CheckinPlan.channels))
+            .options(
+                selectinload(CheckinPlan.notification_times),
+                selectinload(CheckinPlan.channels),
+                selectinload(CheckinPlan.repeat_dates),
+            )
         )
         return result.scalar_one_or_none()
 
@@ -82,17 +91,20 @@ class PlanService:
         status: int = 1,
         priority: int = 3,
         repeat_weekdays: int = 127,
+        repeat_type: int = 0,
+        repeat_interval_days: int | None = None,
+        repeat_dates: list[date] | None = None,
         end_mode: int = 0,
-        total_target_count: int | None = None,
     ) -> CheckinPlan:
         """
         创建计划
-        - 同时写入主表、时间点表、渠道关联表
+        - 同时写入主表、时间点表、渠道关联表、指定日期表
         - 校验 channel_ids 均属于该用户
         - status：1-进行中，2-暂停，0-已结束
         - priority：0-3，数字越小优先级越高
-        - repeat_weekdays/end_mode/total_target_count：重复星期位掩码与结束方式
-          （end_mode=1/2 时 end_date 由调用方传哨兵值，见 Schema.effective_end_date）
+        - repeat_type：0-每天，1-指定日期，2-按上次打卡间隔
+        - repeat_type=2 时初始化 next_remind_date=start_date+间隔（从未打卡，首次提醒在开始日期后 N 天）
+        - end_mode=2 时 end_date 由调用方传哨兵值，见 Schema.effective_end_date
         """
         # 0. 计划数上限校验（2026-10-25 安全修复：防资源放大）
         count_result = await self.db.execute(
@@ -114,8 +126,14 @@ class PlanService:
             start_date=start_date,
             end_date=end_date,
             repeat_weekdays=repeat_weekdays,
+            repeat_type=repeat_type,
+            repeat_interval_days=repeat_interval_days if repeat_type == 2 else None,
+            next_remind_date=(
+                start_date + timedelta(days=repeat_interval_days)
+                if repeat_type == 2 and repeat_interval_days
+                else None
+            ),
             end_mode=end_mode,
-            total_target_count=total_target_count if end_mode == 1 else None,
             status=status,
             priority=priority,
         )
@@ -125,7 +143,11 @@ class PlanService:
         # 3. 写入通知时间点
         self._write_notification_times(plan.id, notification_times)
 
-        # 4. 写入计划-渠道关联
+        # 4. 写入指定打卡日期
+        if repeat_type == 1 and repeat_dates:
+            self._write_repeat_dates(plan.id, repeat_dates)
+
+        # 5. 写入计划-渠道关联
         self._write_plan_channels(plan.id, channel_ids)
 
         await self.db.commit()
@@ -135,7 +157,7 @@ class PlanService:
     async def delete_plan(self, plan_id: int, user_id: int) -> None:
         """
         删除计划
-        - 以 plan_id 为过滤条件，级联删除关联的打卡记录、通知记录、通知时间点、计划-渠道关联
+        - 以 plan_id 为过滤条件，级联删除关联的打卡记录、通知记录、通知时间点、指定日期、计划-渠道关联
         - 通知渠道本身保留，仅删除与该计划的关联记录
         """
         plan = await self._get_plan_row(plan_id)
@@ -153,6 +175,9 @@ class PlanService:
         )
         await self.db.execute(
             delete(PlanNotificationTime).where(PlanNotificationTime.plan_id == plan_id)
+        )
+        await self.db.execute(
+            delete(PlanRepeatDate).where(PlanRepeatDate.plan_id == plan_id)
         )
         await self.db.execute(
             delete(PlanNotificationChannel).where(PlanNotificationChannel.plan_id == plan_id)
@@ -176,14 +201,16 @@ class PlanService:
         status: int = 1,
         priority: int = 3,
         repeat_weekdays: int = 127,
+        repeat_type: int = 0,
+        repeat_interval_days: int | None = None,
+        repeat_dates: list[date] | None = None,
         end_mode: int = 0,
-        total_target_count: int | None = None,
     ) -> CheckinPlan:
         """
         更新计划
-        - 更新主表字段（name/remark/start_date/end_date/repeat_weekdays/end_mode/
-          total_target_count/status/priority）
-        - 删除旧的时间点和渠道关联，写入新的
+        - 更新主表字段（name/remark/start_date/end_date/repeat_*/end_mode/status/priority）
+        - 删除旧的时间点、指定日期和渠道关联，写入新的
+        - repeat_type=2 时按最近一次打卡重新计算 next_remind_date（无打卡则 start_date+间隔）
         - 校验 channel_ids 均属于该用户
         """
         plan = await self._get_plan_row(plan_id)
@@ -201,16 +228,37 @@ class PlanService:
         plan.start_date = start_date
         plan.end_date = end_date
         plan.repeat_weekdays = repeat_weekdays
+        plan.repeat_type = repeat_type
+        plan.repeat_interval_days = repeat_interval_days if repeat_type == 2 else None
+        plan.next_remind_date = None
         plan.end_mode = end_mode
-        plan.total_target_count = total_target_count if end_mode == 1 else None
         plan.status = status
         plan.priority = priority
+
+        # 按最近一次打卡重新计算下次提醒日期（滚动间隔从上次打卡起算）
+        if repeat_type == 2 and repeat_interval_days:
+            last_result = await self.db.execute(
+                select(func.max(CheckinRecord.actual_time)).where(
+                    CheckinRecord.user_id == user_id,
+                    CheckinRecord.plan_id == plan_id,
+                )
+            )
+            last_actual = last_result.scalar()
+            base_date = last_actual.date() if last_actual else start_date
+            plan.next_remind_date = base_date + timedelta(days=repeat_interval_days)
 
         # 删除旧的时间点，写入新的
         await self.db.execute(
             delete(PlanNotificationTime).where(PlanNotificationTime.plan_id == plan_id)
         )
         self._write_notification_times(plan.id, notification_times)
+
+        # 删除旧的指定日期，写入新的
+        await self.db.execute(
+            delete(PlanRepeatDate).where(PlanRepeatDate.plan_id == plan_id)
+        )
+        if repeat_type == 1 and repeat_dates:
+            self._write_repeat_dates(plan.id, repeat_dates)
 
         # 删除旧的渠道关联，写入新的
         await self.db.execute(
@@ -270,12 +318,20 @@ class PlanService:
                 channel_id=cid,
             ))
 
+    def _write_repeat_dates(self, plan_id: int, repeat_dates: list[date]) -> None:
+        """为指定计划批量写入指定打卡日期（调用方保证已去重）"""
+        for d in repeat_dates:
+            self.db.add(PlanRepeatDate(
+                plan_id=plan_id,
+                repeat_date=d,
+            ))
+
     async def auto_close_expired_plans(self) -> int:
         """
         自动关闭已过期的计划
         - 查询所有 status=1（进行中）且 end_mode=0（按日期结束）且 end_date < today 的计划
         - 将其 status 更新为 0（已结束）
-        - 按次数结束（end_mode=1）由打卡累计达标触发；长期（end_mode=2）不自动关闭
+        - 长期（end_mode=2）不自动关闭
         - 返回受影响的行数
         """
         today = today_shanghai()

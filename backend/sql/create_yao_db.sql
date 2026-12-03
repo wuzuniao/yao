@@ -21,10 +21,12 @@ CREATE TABLE `checkin_plans` (
   `name` VARCHAR(100) NOT NULL COMMENT '计划名称',
   `remark` VARCHAR(255) NULL COMMENT '备注/描述',
   `start_date` DATE NOT NULL COMMENT '计划开始日期',
-  `end_date` DATE NOT NULL COMMENT '计划结束日期（end_mode=1/2时存9999-12-31哨兵，按模式分支处理）',
-  `repeat_weekdays` TINYINT NOT NULL DEFAULT 127 COMMENT '重复星期位掩码：bit0=周一…bit6=周日，127=每天，31=工作日，96=周末',
-  `end_mode` TINYINT NOT NULL DEFAULT 0 COMMENT '结束方式：0-按end_date，1-按打卡总次数，2-长期不结束（end_date存9999-12-31哨兵）',
-  `total_target_count` INT NULL COMMENT '目标打卡总次数（end_mode=1时生效，累计按时间点+日期去重计数，达标后自动置status=0）',
+  `end_date` DATE NOT NULL COMMENT '计划结束日期（end_mode=2时存9999-12-31哨兵，按模式分支处理）',
+  `repeat_weekdays` TINYINT NOT NULL DEFAULT 127 COMMENT '重复星期位掩码：兼容字段，新计划恒为127（每天）；历史数据可能为31/96',
+  `repeat_type` TINYINT NOT NULL DEFAULT 0 COMMENT '频率类型：0-每天，1-指定日期，2-按上次打卡间隔',
+  `repeat_interval_days` INT NULL COMMENT '按上次打卡间隔的天数（repeat_type=2时生效，首次提醒=开始日期+间隔）',
+  `next_remind_date` DATE NULL COMMENT '下次提醒日期（repeat_type=2时维护；到期未打卡每天提醒，打卡后=打卡日+间隔）',
+  `end_mode` TINYINT NOT NULL DEFAULT 0 COMMENT '结束方式：0-按end_date，2-长期不结束（end_date存9999-12-31哨兵）',
   `status` TINYINT NOT NULL DEFAULT 1 COMMENT '状态：1-进行中，2-暂停，0-已结束',
   `priority` INT NOT NULL DEFAULT 3 COMMENT '优先级：数字越小优先级越高（范围0-3，默认3）',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -34,6 +36,21 @@ CREATE TABLE `checkin_plans` (
   INDEX `idx_status` (`status`),
   INDEX `idx_user_status_priority` (`user_id`, `status`, `priority`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='打卡计划主表';
+
+-- ------------------------------------------------------
+-- 表：plan_repeat_dates（计划指定打卡日期表）
+-- 说明：repeat_type=1（指定日期）时生效，仅这些日期需要打卡；
+--       开始日期=最小日期、结束日期=最大日期，最后一日次日计划自动结束
+-- ------------------------------------------------------
+CREATE TABLE `plan_repeat_dates` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '记录ID',
+  `plan_id` BIGINT NOT NULL COMMENT '所属计划ID（关联 checkin_plans.id）',
+  `repeat_date` DATE NOT NULL COMMENT '指定打卡日期',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  UNIQUE INDEX `uk_plan_date` (`plan_id`, `repeat_date`),
+  INDEX `idx_plan_id` (`plan_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='计划指定打卡日期清单（repeat_type=1）';
 
 -- ------------------------------------------------------
 -- 表：plan_notification_times（每日通知时间点表）

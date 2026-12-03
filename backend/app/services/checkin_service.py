@@ -19,7 +19,7 @@ class CheckinService:
     打卡记录业务逻辑服务
     --------------------------------------------------------------------------
     - 打卡：写入 checkin_records 表（允许重复打卡）；校验提醒日（含跨日补打窗口）；
-      end_mode=1（按次数结束）计划累计达标后自动置 status=0
+      滚动间隔计划打卡成功后更新下次提醒日期
     - 查询：用户今日打卡记录、某计划今日已打卡时间点、最近一次打卡记录
     - 匹配区间：按相邻提醒的中点划分；末次提醒区间跨日延伸（末次催办+30 分钟，
       且不超过跨日中点），前一日补打窗口让位后首区间起点后移，全天时间轴连续无歧义
@@ -39,16 +39,19 @@ class CheckinService:
         创建打卡记录
         - 校验计划存在且属于该用户
         - 校验时间点存在且属于该计划
-        - 校验提醒日：打卡日期须为该计划的有效提醒日（日期范围+星期），
+        - 校验提醒日：打卡日期须为该计划的有效提醒日（日期范围 + 频率类型），
           或处于前一日末次提醒的跨日补打窗口内（仅限该末次时间点）
         - 允许重复打卡（同一时间点可多次打卡）
-        - end_mode=1：累计打卡（按 时间点+日期 去重）达标后自动将计划置为已结束
+        - repeat_type=2：打卡成功后 next_remind_date=打卡日期+间隔
         """
-        # 校验计划归属（含提醒时间点，供提醒日校验与达标计数使用）
+        # 校验计划归属（含提醒时间点，供提醒日校验使用）
         plan_result = await self.db.execute(
             select(CheckinPlan)
             .where(CheckinPlan.id == plan_id)
-            .options(selectinload(CheckinPlan.notification_times))
+            .options(
+                selectinload(CheckinPlan.notification_times),
+                selectinload(CheckinPlan.repeat_dates),
+            )
         )
         plan = plan_result.scalar_one_or_none()
         if not plan:
@@ -75,7 +78,7 @@ class CheckinService:
             raise ValueError("打卡时间不能晚于当前时间")
 
         # 校验提醒日：当日有效（区间覆盖全天，任意时刻可打卡）；
-        # 当日非提醒日时，仅允许处于前一日末次提醒跨日补打窗口内、且打卡对象为该末次时间点
+        # 当日非提醒日时，仅允许前一日末次提醒跨日补打窗口内打卡，或滚动间隔计划同日重复打卡
         record_date = actual_time.date()
         if not self._is_plan_on_date(plan, record_date):
             prev_date = record_date - timedelta(days=1)
@@ -90,6 +93,22 @@ class CheckinService:
                     )
                     if plan_time_id == last.id and actual_time < ext_end_dt:
                         allowed = True
+            # 滚动间隔计划：当日已打卡时 next_remind_date 已前移，仍允许同日重复打卡
+            # （与原「允许重复打卡」行为一致）
+            if not allowed and plan.repeat_type == 2:
+                day_start = datetime.combine(record_date, dt_time(0, 0, 0))
+                day_end = day_start + timedelta(days=1)
+                existing = await self.db.execute(
+                    select(CheckinRecord.id)
+                    .where(
+                        CheckinRecord.user_id == user_id,
+                        CheckinRecord.plan_id == plan_id,
+                        CheckinRecord.actual_time >= day_start,
+                        CheckinRecord.actual_time < day_end,
+                    )
+                    .limit(1)
+                )
+                allowed = existing.scalar_one_or_none() is not None
             if not allowed:
                 raise ValueError("今日非该计划提醒日，无法打卡")
 
@@ -102,33 +121,12 @@ class CheckinService:
         self.db.add(record)
         try:
             await self.db.flush()
-            # end_mode=1（按打卡总次数结束）：flush 后本条记录已在事务内可见，计数含本次打卡；
-            # 累计口径按「不同（提醒时间点+打卡日期）」去重，同一时间点重复打卡只计 1 次。
-            # 子查询在库端完成 DISTINCT + COUNT 仅回传标量，免拉全量历史行到应用层
-            # （actual_time 为 DATETIME 存 naive 上海墙钟，DATE() 不涉及时区换算）
-            if plan.end_mode == 1 and plan.total_target_count:
-                distinct_pairs = (
-                    select(
-                        CheckinRecord.plan_time_id,
-                        func.date(CheckinRecord.actual_time),
-                    )
-                    .where(
-                        CheckinRecord.user_id == user_id,
-                        CheckinRecord.plan_id == plan_id,
-                    )
-                    .distinct()
-                    .subquery()
+            # 滚动间隔计划：打卡成功后从本次打卡日期重新起算下次提醒日期
+            # （逾期打卡同样从实际打卡日重新起算；同日重复打卡结果一致）
+            if plan.repeat_type == 2 and plan.repeat_interval_days:
+                plan.next_remind_date = record.actual_time.date() + timedelta(
+                    days=plan.repeat_interval_days
                 )
-                count_result = await self.db.execute(
-                    select(func.count()).select_from(distinct_pairs)
-                )
-                done_doses = int(count_result.scalar() or 0)
-                if done_doses >= plan.total_target_count:
-                    plan.status = 0
-                    logger.info(
-                        f"计划 {plan_id} 累计打卡 {done_doses} 次达到目标 "
-                        f"{plan.total_target_count}，已自动置为已结束"
-                    )
             await self.db.commit()
         except Exception as e:
             await self.db.rollback()
@@ -359,7 +357,7 @@ class CheckinService:
     async def list_day_detail(self, user_id: int, day_date: date) -> list[dict]:
         """
         查询用户某天的打卡详情（含计划提醒时间与跨日补打记录）
-        - 当日计划行：仅展示查看日期为有效提醒日（日期范围+星期，不限 status）的计划，
+        - 当日计划行：仅展示查看日期为有效提醒日（日期范围 + 频率类型，不限 status）的计划，
           每个提醒时间按匹配区间判定是否已打卡；末次提醒区间跨日延伸，
           次日凌晨的补打记录会使查看日末次提醒行显示为已打卡
         - 跨天记录行（is_cross_day=true）：查看日凌晨的打卡归属前一日末次提醒，
@@ -372,7 +370,7 @@ class CheckinService:
         day_start = datetime.combine(day_date, dt_time(0, 0, 0))
         prev_date = day_date - timedelta(days=1)
 
-        # 1. 查询当日与前一日有效提醒日的计划（日期范围过滤后按星期位掩码筛选，不限 status）
+        # 1. 查询当日与前一日有效提醒日的计划（日期范围过滤后按频率类型筛选，不限 status）
         # 当日计划产生主明细行；前一日计划用于跨天补打记录块与当日首区间起点计算
         plans_result = await self.db.execute(
             select(CheckinPlan)
@@ -383,12 +381,48 @@ class CheckinService:
                     CheckinPlan.end_date >= prev_date,
                 )
             )
-            .options(selectinload(CheckinPlan.notification_times))
+            .options(
+                selectinload(CheckinPlan.notification_times),
+                selectinload(CheckinPlan.repeat_dates),
+            )
             .order_by(CheckinPlan.priority.asc(), CheckinPlan.created_at.asc())
         )
         all_plans = list(plans_result.scalars().all())
-        today_plans = [p for p in all_plans if self._is_plan_on_date(p, day_date)]
-        prev_plans = [p for p in all_plans if self._is_plan_on_date(p, prev_date)]
+
+        # 滚动间隔计划：预取「当日之前最近一次打卡日期」，用于重建历史到期日
+        # （next_remind_date 已随打卡前移，无法直接反推查看日是否应提醒）
+        interval_plan_ids = [
+            p.id for p in all_plans if (p.repeat_type if p.repeat_type is not None else 0) == 2
+        ]
+        last_checkin_before: dict[int, date] = {}
+        if interval_plan_ids:
+            last_result = await self.db.execute(
+                select(CheckinRecord.plan_id, func.max(CheckinRecord.actual_time))
+                .where(
+                    CheckinRecord.user_id == user_id,
+                    CheckinRecord.plan_id.in_(interval_plan_ids),
+                    CheckinRecord.actual_time < day_start,
+                )
+                .group_by(CheckinRecord.plan_id)
+            )
+            for pid, last_actual in last_result.all():
+                if last_actual:
+                    last_checkin_before[pid] = last_actual.date()
+
+        today_plans = [
+            p
+            for p in all_plans
+            if self._is_plan_on_date_for_display(p, day_date, last_checkin_before.get(p.id))
+        ]
+        prev_plans = []
+        for p in all_plans:
+            last_before = last_checkin_before.get(p.id)
+            repeat_type = p.repeat_type if p.repeat_type is not None else 0
+            # 滚动间隔计划前一日已有打卡：说明该日必为提醒日（next_remind_date 已前移）
+            if repeat_type == 2 and last_before == prev_date:
+                prev_plans.append(p)
+            elif self._is_plan_on_date_for_display(p, prev_date, last_before):
+                prev_plans.append(p)
 
         # 2. 计算打卡记录查询窗口：当日 0 点 ~ 次日最大跨日延伸结束
         # （末次提醒区间可延伸至次日，查看当日明细须能看到次日凌晨的补打记录）
@@ -478,11 +512,45 @@ class CheckinService:
 
     @staticmethod
     def _is_plan_on_date(plan: CheckinPlan, day_date: date) -> bool:
-        """计划在某日是否为有效提醒日（日期范围内 + 重复星期位掩码命中）"""
+        """
+        计划在某日是否为有效提醒日（日期范围内 + 频率类型命中）
+        - repeat_type=0 每天：为兼容历史数据仍按 repeat_weekdays 位掩码判定（新计划恒 127）
+        - repeat_type=1 指定日期：日期清单命中
+        - repeat_type=2 按上次打卡间隔：next_remind_date <= 当日（到期后未打卡每天提醒，
+          打卡成功后 next_remind_date 前移，当日后的日期不再命中）
+        注意：调用方须预加载 repeat_dates（selectinload），否则异步懒加载会报错
+        """
         if plan.start_date > day_date or plan.end_date < day_date:
             return False
+        repeat_type = plan.repeat_type if plan.repeat_type is not None else 0
+        if repeat_type == 1:
+            return any(rd.repeat_date == day_date for rd in (plan.repeat_dates or []))
+        if repeat_type == 2:
+            return plan.next_remind_date is not None and day_date >= plan.next_remind_date
         weekdays = plan.repeat_weekdays if plan.repeat_weekdays is not None else 127
         return bool(weekdays & (1 << day_date.weekday()))
+
+    @staticmethod
+    def _is_plan_on_date_for_display(
+        plan: CheckinPlan, day_date: date, last_checkin_before: date | None
+    ) -> bool:
+        """
+        记录页历史口径的提醒日判定
+        - 滚动间隔（repeat_type=2）的 next_remind_date 会随打卡前移，无法反推历史到期日，
+          按「当日之前最近一次打卡日（无则开始日期）+ 间隔」重建：
+          到期日 = base + 间隔，day_date >= 到期日 即当日应提醒（逾期持续提醒）
+        - 其余频率类型直接复用 _is_plan_on_date
+        """
+        repeat_type = plan.repeat_type if plan.repeat_type is not None else 0
+        if repeat_type != 2:
+            return CheckinService._is_plan_on_date(plan, day_date)
+        if plan.start_date > day_date or plan.end_date < day_date:
+            return False
+        if not plan.repeat_interval_days:
+            return False
+        base_date = last_checkin_before or plan.start_date
+        due_date = base_date + timedelta(days=plan.repeat_interval_days)
+        return day_date >= due_date
 
     @staticmethod
     def _last_followup_offset_minutes(plan_time: PlanNotificationTime) -> int:

@@ -37,10 +37,77 @@
       <text v-if="remarkLimit.limitReached" class="plan-form__limit-text">{{ remarkLimit.limitHint }}</text>
     </view>
 
-    <!-- 起始日期 + 结束日期 + 重复（合并为一个 1px 边框块：同属计划生效时间定义） -->
+    <!-- 频率 + 起始日期 + 结束日期（合并为一个 1px 边框块：同属计划生效时间定义） -->
     <view class="plan-form__group">
-      <!-- 起始日期（end_mode=0 显示起止双控件；1/2 仅开始日期） -->
+      <!-- 频率（三选一：每天 / 指定日期 / 按打卡间隔；后两者选中后才展开子配置） -->
       <view class="plan-form__field">
+        <text class="plan-form__label">{{ $t('plan.frequency') }}</text>
+        <view class="plan-form__mode-row">
+          <view class="plan-form__mode-item" @click="form.repeatType = 0">
+            <view class="plan-form__radio" :class="{ 'plan-form__radio--checked': form.repeatType === 0 }">
+              <view v-if="form.repeatType === 0" class="plan-form__radio-dot"></view>
+            </view>
+            <text class="plan-form__mode-text">{{ $t('plan.frequencyDaily') }}</text>
+          </view>
+          <view class="plan-form__mode-item" @click="form.repeatType = 1">
+            <view class="plan-form__radio" :class="{ 'plan-form__radio--checked': form.repeatType === 1 }">
+              <view v-if="form.repeatType === 1" class="plan-form__radio-dot"></view>
+            </view>
+            <text class="plan-form__mode-text">{{ $t('plan.frequencyDates') }}</text>
+          </view>
+          <view class="plan-form__mode-item" @click="form.repeatType = 2">
+            <view class="plan-form__radio" :class="{ 'plan-form__radio--checked': form.repeatType === 2 }">
+              <view v-if="form.repeatType === 2" class="plan-form__radio-dot"></view>
+            </view>
+            <text class="plan-form__mode-text">{{ $t('plan.frequencyInterval') }}</text>
+          </view>
+        </view>
+
+        <!-- 指定日期子配置：日期清单增删（首末日期自动作为计划起止日期） -->
+        <view v-if="form.repeatType === 1" class="plan-form__subfield">
+          <view class="plan-form__date-list-head">
+            <text class="plan-form__label-sub">{{ $t('plan.repeatDatesTitle') }}</text>
+            <picker mode="date" :value="newRepeatDate" :start="form.startDate" @change="handleAddRepeatDate">
+              <view class="plan-form__add-time">
+                <image class="plan-form__add-time-icon" :src="jiaShijian" mode="aspectFit" />
+                <text class="plan-form__add-time-text">{{ $t('plan.addRepeatDate') }}</text>
+              </view>
+            </picker>
+          </view>
+          <view v-if="form.repeatDates.length > 0" class="plan-form__repeat-dates">
+            <view v-for="d in form.repeatDates" :key="d" class="plan-form__repeat-date-chip">
+              <text class="plan-form__repeat-date-text">{{ d }}</text>
+              <text class="plan-form__repeat-date-remove" @click.stop="removeRepeatDate(d)">×</text>
+            </view>
+          </view>
+          <text v-else class="plan-form__followup-desc">{{ $t('plan.repeatDatesEmpty') }}</text>
+          <text class="plan-form__followup-desc">{{ $t('plan.repeatDatesHint') }}</text>
+        </view>
+
+        <!-- 按上次打卡间隔子配置：常用档位（90天/365天/2年）+ 自定义天数 -->
+        <view v-if="form.repeatType === 2" class="plan-form__subfield">
+          <view class="plan-form__duration-row">
+            <view
+              v-for="p in intervalPresets"
+              :key="p.days"
+              class="plan-form__duration-chip"
+              :class="{ 'plan-form__duration-chip--active': Number(form.repeatIntervalDays) === p.days }"
+              @click="form.repeatIntervalDays = p.days"
+            >{{ $t(p.labelKey) }}</view>
+          </view>
+          <input
+            class="plan-form__input plan-form__input--interval"
+            type="number"
+            v-model="form.repeatIntervalDays"
+            :placeholder="$t('plan.repeatIntervalPlaceholder')"
+            placeholder-class="plan-form__placeholder"
+          />
+          <text class="plan-form__followup-desc">{{ $t('plan.repeatIntervalHint') }}</text>
+        </view>
+      </view>
+
+      <!-- 起始日期（仅每天模式显示；指定日期由日期清单推导，按打卡间隔默认长期不结束） -->
+      <view v-if="form.repeatType === 0" class="plan-form__field">
         <text class="plan-form__label">{{ $t('plan.dateRange') }}</text>
         <view class="plan-form__date-range">
           <picker mode="date" :value="form.startDate" @change="handleStartDateChange" class="plan-form__date-picker">
@@ -78,9 +145,9 @@
         </view>
       </view>
 
-      <!-- 结束日期单选（2-长期默认 / 0-按日期 / 1-按次数；长期置首并默认选中；
-           目标打卡次数为「按打卡次数」的次级字段，隶属本块下方） -->
-      <view class="plan-form__field">
+      <!-- 结束日期单选（2-长期默认 / 0-按日期；仅每天模式显示；
+           指定日期强制末日结束、按打卡间隔默认长期不结束，均不显示） -->
+      <view v-if="form.repeatType === 0" class="plan-form__field">
         <text class="plan-form__label">{{ $t('plan.endMode') }}</text>
         <view class="plan-form__mode-row">
           <view class="plan-form__mode-item" @click="form.endMode = 2">
@@ -95,58 +162,6 @@
             </view>
             <text class="plan-form__mode-text">{{ $t('plan.endModeDate') }}</text>
           </view>
-          <view class="plan-form__mode-item" @click="form.endMode = 1">
-            <view class="plan-form__radio" :class="{ 'plan-form__radio--checked': form.endMode === 1 }">
-              <view v-if="form.endMode === 1" class="plan-form__radio-dot"></view>
-            </view>
-            <text class="plan-form__mode-text">{{ $t('plan.endModeCount') }}</text>
-          </view>
-        </view>
-        <!-- 目标打卡次数输入框（end_mode=1 时显示；无副标题，仅输入框以 placeholder 提示） -->
-        <view v-if="form.endMode === 1" class="plan-form__subfield">
-          <input
-            class="plan-form__input"
-            type="number"
-            v-model="form.totalTargetCount"
-            :placeholder="$t('plan.targetCountPlaceholder')"
-            placeholder-class="plan-form__placeholder"
-          />
-        </view>
-      </view>
-
-      <!-- 重复（预设 每天/工作日/周末/自定义，选自定义才展开星期多选；位掩码 bit0=周一…bit6=周日） -->
-      <view class="plan-form__field">
-        <text class="plan-form__label">{{ $t('plan.repeat') }}</text>
-        <view class="plan-form__repeat-row">
-          <view
-            class="plan-form__repeat-preset"
-            :class="{ 'plan-form__repeat-preset--active': !repeatCustom && form.repeatWeekdays === 127 }"
-            @click="selectRepeatPreset(127)"
-          >{{ $t('plan.repeatEveryday') }}</view>
-          <view
-            class="plan-form__repeat-preset"
-            :class="{ 'plan-form__repeat-preset--active': !repeatCustom && form.repeatWeekdays === 31 }"
-            @click="selectRepeatPreset(31)"
-          >{{ $t('plan.repeatWeekday') }}</view>
-          <view
-            class="plan-form__repeat-preset"
-            :class="{ 'plan-form__repeat-preset--active': !repeatCustom && form.repeatWeekdays === 96 }"
-            @click="selectRepeatPreset(96)"
-          >{{ $t('plan.repeatWeekend') }}</view>
-          <view
-            class="plan-form__repeat-preset"
-            :class="{ 'plan-form__repeat-preset--active': repeatCustom }"
-            @click="selectRepeatCustom"
-          >{{ $t('plan.repeatCustom') }}</view>
-        </view>
-        <view v-if="repeatCustom" class="plan-form__weekdays-row">
-          <view
-            v-for="(w, i) in weekdaysShort"
-            :key="i"
-            class="plan-form__weekday-chip"
-            :class="{ 'plan-form__weekday-chip--active': isWeekdaySelected(i) }"
-            @click="toggleWeekday(i)"
-          >{{ w }}</view>
         </view>
       </view>
     </view>
@@ -295,13 +310,14 @@
  *    组件 setup 时根据 plan 一次性填充字段，避免状态残留
  *  - 提交：校验通过后 emit('submit', payload)，由父级决定调用 createPlan/updatePlan
  *
- * 表单字段（合并块内顺序：起始日期 → 结束日期 → 重复）：
+ * 表单字段（合并块内顺序：频率 → 起始日期 → 结束日期）：
  *  - 计划名称、备注说明
- *  - 起始日期（新建开始日期默认当天；end_mode=0 显示起止双控件 + 90天/365天快捷）
- *  - 结束日期（原「结束方式」；2-长期【置首且新建默认选中】/0-按日期/1-按打卡次数；
- *    目标打卡次数为「按打卡次数」的次级输入框 subfield——无副标题，仅 placeholder 提示）
- *  - 重复（预设 每天/工作日/周末/自定义；仅选中「自定义」才展开星期多选行，
- *    位掩码 bit0=周一…bit6=周日；编辑回显非预设值自动进入自定义模式）
+ *  - 频率（0-每天【默认】/1-指定日期/2-按上次打卡间隔；后两者选中后才展开子配置）
+ *    - 指定日期：日期清单增删，首末日期自动作为计划起止日期，最后一日次日计划结束
+ *    - 按打卡间隔：常用档位 90天/365天/2年 + 自定义天数，首次提醒=开始日期+间隔，
+ *      逾期未打卡每天提醒，打卡成功后从打卡日重新起算；隐藏起止日期，默认长期不结束
+ *  - 起始日期（仅每天模式显示；新建默认当天；end_mode=0 显示起止双控件 + 90天/365天快捷）
+ *  - 结束日期（仅每天模式显示：2-长期【置首且新建默认选中】/0-按日期）
  *  - 提醒时间（每个时间点独立配置提醒次数 1/2/3 与自定义等间隔 5-60 分钟；
  *    新增时间行默认预填当前时间；次数 chips 前置次级「提醒次数」标签 label-sub 不加粗小一号）
  *  - 优先级（0-3，括号说明不加粗）、通知方式、任务状态
@@ -310,16 +326,18 @@
  *  - H5 端鼠标悬停输入框时 placeholder 变淡（CSS :hover，与聚焦变淡一致）
  *
  * 后端契约（对应 backend/app/schemas/plan.py）：
- *  - end_mode=1/2 时 end_date 传 null，由后端 effective_end_date 落 9999-12-31 哨兵
+ *  - repeat_type=1 时 start_date/end_date 由服务端按日期清单首末值重算，客户端传清单即可
+ *  - repeat_type=2 时 repeat_interval_days 必填，next_remind_date 由服务端维护
+ *  - end_mode=2 时 end_date 传 null，由后端 effective_end_date 落 9999-12-31 哨兵
  *  - followup_count=3（默认三段式）时 followup_interval_min 统一归位 10
- *  - 编辑回显：end_mode=1/2 的计划 end_date 为哨兵值，不回填结束日期控件
+ *  - 编辑回显：end_mode=2 的计划 end_date 为哨兵值，不回填结束日期控件
  */
 import { reactive, ref, computed, watch } from 'vue'
 import { usePlaceholder } from '../composables/usePlaceholder'
 import { useInputLimit } from '../composables/useInputLimit'
 import { useThemeIcon } from '../composables/useThemeIcon'
 import { useLanguageStore } from '../store/modules/language'
-import { tm, t } from '../locale'
+import { t } from '../locale'
 import jiaShijianIcon from '../assets/images/jia_shijian.png'
 import shanchuIcon from '../assets/images/shanchu.png'
 import baocunJihuaIcon from '../assets/images/baocun_jihua.png'
@@ -342,14 +360,8 @@ const emit = defineEmits(['submit', 'status-change'])
 // 是否编辑模式
 const isEdit = computed(() => !!props.plan)
 
-// 星期短标签（来自语言包，随语言切换）
-const languageStore = useLanguageStore()
-const weekdaysShort = computed(() => {
-  void languageStore.current
-  return tm('plan.weekdaysShort')
-})
-
 // 提醒次数描述文案（随语言切换）
+const languageStore = useLanguageStore()
 function followupDesc(tItem) {
   void languageStore.current
   if (tItem.followupCount === 1) return t('plan.reminderCountDesc1')
@@ -375,6 +387,15 @@ function getTodayStr() {
   return `${d.getFullYear()}-${m}-${day}`
 }
 
+// 按打卡间隔：开始时间固定为创建计划当天
+// （新建=当天；编辑取计划创建日期，缺省回落计划已存开始日期）
+function getIntervalStartDate() {
+  if (!props.plan) return getTodayStr()
+  const createdAt = props.plan.created_at
+  if (createdAt) return String(createdAt).slice(0, 10)
+  return props.plan.start_date || getTodayStr()
+}
+
 // 将后端返回的时间点数组转为表单结构（兼容旧数据：缺省 followup_count 视为 3）
 // 无时间点时预填当前时间（与原新建/编辑展开行为一致）
 function initTimes(plan) {
@@ -389,17 +410,35 @@ function initTimes(plan) {
   }))
 }
 
+// 将后端返回的指定日期清单转为表单结构（升序去重）
+function initRepeatDates(plan) {
+  const list = plan?.repeat_dates
+  return Array.isArray(list) ? [...new Set(list)].sort() : []
+}
+
+// 指定日期选择器的当前值（新建默认当天；编辑默认计划开始日期）
+const newRepeatDate = ref(props.plan?.start_date || getTodayStr())
+
+// 按打卡间隔的常用档位（天）：90天 / 365天 / 2年
+const intervalPresets = [
+  { days: 90, labelKey: 'plan.interval90' },
+  { days: 365, labelKey: 'plan.interval365' },
+  { days: 730, labelKey: 'plan.interval2Years' }
+]
+
 const form = reactive({
   name: props.plan?.name || '',
   remark: props.plan?.remark || '',
   // 新建默认开始日期为当天；编辑回显计划实际开始日期
   startDate: props.plan?.start_date || getTodayStr(),
-  // 编辑回显：end_mode=1/2 的计划 end_date 为 9999-12-31 哨兵，不回填控件
+  // 编辑回显：end_mode=2 的计划 end_date 为 9999-12-31 哨兵，不回填控件
   endDate: (props.plan && (props.plan.end_mode ?? 0) === 0) ? (props.plan.end_date || '') : '',
-  // 新建默认「长期不结束」（首选项）；编辑回显计划实际结束方式（旧数据缺省视为按日期）
+  // 新建默认「长期不结束」（首选项）；编辑回显计划实际结束方式
   endMode: props.plan ? (props.plan.end_mode ?? 0) : 2,
-  totalTargetCount: props.plan?.total_target_count ?? '',
-  repeatWeekdays: props.plan?.repeat_weekdays ?? 127,
+  // 频率类型：0-每天（默认）/1-指定日期/2-按上次打卡间隔
+  repeatType: props.plan ? (props.plan.repeat_type ?? 0) : 0,
+  repeatIntervalDays: props.plan?.repeat_interval_days ?? 90,
+  repeatDates: initRepeatDates(props.plan),
   times: initTimes(props.plan),
   priority: props.plan?.priority ?? 3,
   status: props.plan?.status ?? 1
@@ -471,40 +510,31 @@ function isDurationChipActive(days) {
   return diff === days - 1
 }
 
-// ===== 重复星期（位掩码 bit0=周一…bit6=周日） =====
+// ===== 指定日期（repeat_type=1） =====
 
-// 预设值（127=每天，31=工作日，96=周末）；其余值为自定义组合
-const REPEAT_PRESET_VALUES = [127, 31, 96]
+// 指定日期清单上限（与后端 MAX_REPEAT_DATES_PER_PLAN 保持一致）
+const MAX_REPEAT_DATES = 100
 
-// 是否处于「自定义」模式（选中自定义 chip 才展开星期多选行）
-// 编辑回显：非预设值（自定义组合）自动进入自定义模式；新建默认预设（每天）
-const repeatCustom = ref(
-  !!props.plan && !REPEAT_PRESET_VALUES.includes(props.plan.repeat_weekdays ?? 127)
-)
-
-// 选择预设（每天/工作日/周末）：退出自定义模式并写入预设值
-function selectRepeatPreset(v) {
-  repeatCustom.value = false
-  form.repeatWeekdays = v
-}
-
-// 选择自定义：进入自定义模式，保持当前星期勾选作为起点（预设值对应勾选），由用户自行调整
-function selectRepeatCustom() {
-  repeatCustom.value = true
-}
-
-function isWeekdaySelected(bit) {
-  return Boolean(form.repeatWeekdays & (1 << bit))
-}
-
-function toggleWeekday(bit) {
-  // 不允许清空：至少保留一个星期
-  const next = form.repeatWeekdays ^ (1 << bit)
-  if (next === 0) {
-    uni.showToast({ title: t('plan.weekdayRequired'), icon: 'none' })
+// 新增指定日期（去重后保持升序；选择器停留本次所选取值）
+function handleAddRepeatDate(e) {
+  const d = e.detail.value
+  if (form.repeatDates.includes(d)) {
+    newRepeatDate.value = d
     return
   }
-  form.repeatWeekdays = next
+  if (form.repeatDates.length >= MAX_REPEAT_DATES) {
+    uni.showToast({ title: t('plan.repeatDatesLimit', { n: MAX_REPEAT_DATES }), icon: 'none' })
+    return
+  }
+  form.repeatDates.push(d)
+  form.repeatDates.sort()
+  newRepeatDate.value = d
+}
+
+// 移除指定日期
+function removeRepeatDate(d) {
+  const i = form.repeatDates.indexOf(d)
+  if (i >= 0) form.repeatDates.splice(i, 1)
 }
 
 // ===== 提醒时间（含每时间点的提醒次数/间隔） =====
@@ -571,25 +601,33 @@ function handleSubmit() {
     uni.showToast({ title: t('plan.needName'), icon: 'none' })
     return
   }
-  if (!form.startDate) {
-    uni.showToast({ title: t('plan.needStart'), icon: 'none' })
-    return
-  }
-  if (form.endMode === 0) {
-    if (!form.endDate) {
-      uni.showToast({ title: t('plan.needEnd'), icon: 'none' })
+  const isDates = form.repeatType === 1
+  if (isDates) {
+    if (form.repeatDates.length === 0) {
+      uni.showToast({ title: t('plan.needRepeatDate'), icon: 'none' })
       return
     }
-    if (form.endDate < form.startDate) {
-      uni.showToast({ title: t('plan.endBeforeStart'), icon: 'none' })
+  } else if (form.repeatType === 0) {
+    // 每天模式才显示起止日期与结束方式；按打卡间隔隐藏并默认长期不结束
+    if (!form.startDate) {
+      uni.showToast({ title: t('plan.needStart'), icon: 'none' })
       return
     }
+    if (form.endMode === 0) {
+      if (!form.endDate) {
+        uni.showToast({ title: t('plan.needEnd'), icon: 'none' })
+        return
+      }
+      if (form.endDate < form.startDate) {
+        uni.showToast({ title: t('plan.endBeforeStart'), icon: 'none' })
+        return
+      }
+    }
   }
-  if (form.endMode === 1) {
-    const n = Number(form.totalTargetCount)
-    // 整数校验：小数（如 12.5）前端不拦会被后端 Pydantic int 拒绝，返回英文校验错误
-    if (!n || n < 1 || n > 9999 || !Number.isInteger(n)) {
-      uni.showToast({ title: t('plan.needTargetCount'), icon: 'none' })
+  if (form.repeatType === 2) {
+    const n = Number(form.repeatIntervalDays)
+    if (!n || n < 1 || n > 3650 || !Number.isInteger(n)) {
+      uni.showToast({ title: t('plan.needRepeatInterval'), icon: 'none' })
       return
     }
   }
@@ -613,12 +651,20 @@ function handleSubmit() {
   emit('submit', {
     name: form.name,
     remark: form.remark,
-    start_date: form.startDate,
-    // end_mode=1/2 时 end_date 传 null，由后端 effective_end_date 落哨兵值
-    end_date: form.endMode === 0 ? form.endDate : null,
-    repeat_weekdays: form.repeatWeekdays,
-    end_mode: form.endMode,
-    total_target_count: form.endMode === 1 ? Number(form.totalTargetCount) : null,
+    // 指定日期：首末日期即起止日期；按打卡间隔：开始时间固定为创建计划当天
+    start_date: isDates
+      ? form.repeatDates[0]
+      : (form.repeatType === 2 ? getIntervalStartDate() : form.startDate),
+    // 指定日期取末日；每天按日期结束时取所选结束日期；其余传 null 由后端落哨兵值
+    end_date: isDates
+      ? form.repeatDates[form.repeatDates.length - 1]
+      : (form.repeatType === 0 && form.endMode === 0 ? form.endDate : null),
+    repeat_weekdays: 127,
+    repeat_type: form.repeatType,
+    repeat_interval_days: form.repeatType === 2 ? Number(form.repeatIntervalDays) : null,
+    repeat_dates: isDates ? [...form.repeatDates] : null,
+    // 指定日期强制末日结束；按打卡间隔默认长期不结束；每天按所选结束方式
+    end_mode: isDates ? 0 : (form.repeatType === 2 ? 2 : form.endMode),
     notification_times: validTimes.map(it => ({
       time: it.time,
       followup_count: it.followupCount,
@@ -856,58 +902,51 @@ function handleSubmit() {
   color: var(--color-text-inverse);
 }
 
-/* 重复预设 chips（每天/工作日/周末） */
-.plan-form__repeat-row {
+/* 指定日期子配置：标题行（说明 + 添加按钮）与日期 chips */
+.plan-form__date-list-head {
   display: flex;
   flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
   gap: 16rpx;
+}
+
+.plan-form__repeat-dates {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 12rpx;
   padding-top: 8rpx;
 }
 
-.plan-form__repeat-preset {
-  padding: 8rpx 24rpx;
+.plan-form__repeat-date-chip {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8rpx;
+  padding: 8rpx 16rpx;
+  box-sizing: border-box;
   border-radius: 9999px;
   background: var(--color-card-bg-alt);
   box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.plan-form__repeat-date-text {
   color: var(--color-text-primary);
   font-size: 24rpx;
   line-height: 32rpx;
   font-weight: 400;
 }
 
-.plan-form__repeat-preset--active {
-  background: var(--color-brand);
-  box-shadow: inset 0 0 0 1px var(--color-brand);
-  color: var(--color-text-inverse);
+.plan-form__repeat-date-remove {
+  color: var(--color-text-tertiary);
+  font-size: 28rpx;
+  line-height: 32rpx;
 }
 
-/* 星期多选 chips（周一…周日） */
-.plan-form__weekdays-row {
-  display: flex;
-  flex-direction: row;
-  gap: 12rpx;
-  padding-top: 8rpx;
-}
-
-.plan-form__weekday-chip {
-  min-width: 56rpx;
-  height: 56rpx;
-  padding: 0 8rpx;
-  box-sizing: border-box;
-  border-radius: 9999px;
-  background: var(--color-card-bg-alt);
-  box-shadow: inset 0 0 0 1px var(--color-border);
-  color: var(--color-text-primary);
-  font-size: 24rpx;
-  line-height: 56rpx;
-  font-weight: 400;
-  text-align: center;
-}
-
-.plan-form__weekday-chip--active {
-  background: var(--color-brand);
-  box-shadow: inset 0 0 0 1px var(--color-brand);
-  color: var(--color-text-inverse);
+/* 按打卡间隔自定义输入框：与档位 chips 留出间距 */
+.plan-form__input--interval {
+  margin-top: 8rpx;
 }
 
 /* ===== 提醒时间 ===== */
@@ -1331,25 +1370,28 @@ function handleSubmit() {
     font-size: 12px;
     line-height: 16px;
   }
-  .plan-form__repeat-row {
+  /* 指定日期子配置 */
+  .plan-form__date-list-head {
     gap: 8px;
-    padding-top: 4px;
   }
-  .plan-form__repeat-preset {
-    padding: 4px 12px;
-    font-size: 12px;
-    line-height: 16px;
-  }
-  .plan-form__weekdays-row {
+  .plan-form__repeat-dates {
     gap: 6px;
     padding-top: 4px;
   }
-  .plan-form__weekday-chip {
-    min-width: 28px;
-    height: 28px;
-    padding: 0 4px;
+  .plan-form__repeat-date-chip {
+    gap: 4px;
+    padding: 4px 8px;
+  }
+  .plan-form__repeat-date-text {
     font-size: 12px;
-    line-height: 28px;
+    line-height: 16px;
+  }
+  .plan-form__repeat-date-remove {
+    font-size: 14px;
+    line-height: 16px;
+  }
+  .plan-form__input--interval {
+    margin-top: 4px;
   }
   /* 提醒时间 */
   .plan-form__add-time {

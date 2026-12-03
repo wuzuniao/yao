@@ -8,6 +8,10 @@ from ..models.plan import PLAN_END_DATE_SENTINEL
 
 # 每计划提醒时间点上限（2026-10-25 安全修复：防单计划海量时间点制造通知派发/日志写放大）
 MAX_NOTIFICATION_TIMES_PER_PLAN = 20
+# 指定日期清单上限（防单计划海量日期制造调度/查询放大）
+MAX_REPEAT_DATES_PER_PLAN = 100
+# 按上次打卡间隔的天数上限
+MAX_REPEAT_INTERVAL_DAYS = 3650
 
 
 class NotificationTimeItem(BaseModel):
@@ -71,9 +75,13 @@ class CreatePlan(BaseModel):
     创建计划请求 Schema
     - user_id 由 JWT 提供，不入请求体
     - 日期为起止日期范围（start_date / end_date）；end_date 按结束方式可选：
-      end_mode=0（按日期）必填，end_mode=1/2 可缺省（服务端落 9999-12-31 哨兵值）
-    - repeat_weekdays：重复星期位掩码，bit0=周一…bit6=周日（127=每天，31=工作日，96=周末）
-    - end_mode：结束方式 0-按end_date / 1-按打卡总次数 / 2-长期不结束
+      end_mode=0（按日期）必填，end_mode=2 可缺省（服务端落 9999-12-31 哨兵值）
+    - repeat_weekdays：兼容字段，新计划恒为 127（每天）
+    - repeat_type：频率类型 0-每天 / 1-指定日期 / 2-按上次打卡间隔
+    - repeat_interval_days：按上次打卡间隔的天数（repeat_type=2 必填，首次提醒=开始日期+间隔）
+    - repeat_dates：指定打卡日期清单（repeat_type=1 必填，首末日期即计划起止日期）
+    - end_mode：结束方式 0-按end_date / 2-长期不结束
+      （repeat_type=1 时强制为 0，end_date=日期清单最大日期）
     - notification_times 为对象数组（时间 + 提醒次数/间隔）
     - 通知方式为通知渠道ID数组
     - status：1-进行中，2-暂停，0-已结束（默认1-进行中）
@@ -85,8 +93,10 @@ class CreatePlan(BaseModel):
     start_date: date
     end_date: Optional[date] = None
     repeat_weekdays: int = 127
+    repeat_type: int = 0
+    repeat_interval_days: Optional[int] = None
+    repeat_dates: Optional[List[date]] = None
     end_mode: int = 0
-    total_target_count: Optional[int] = None
     notification_times: List[NotificationTimeItem]
     channel_ids: List[int]  # 关联的通知渠道ID列表
     status: int = 1  # 默认进行中
@@ -115,31 +125,64 @@ class CreatePlan(BaseModel):
             raise ValueError("重复星期掩码范围 1-127")
         return v
 
+    @field_validator("repeat_type")
+    @classmethod
+    def validate_repeat_type(cls, v: int) -> int:
+        if v not in (0, 1, 2):
+            raise ValueError("频率类型只能为 0、1、2")
+        return v
+
+    @field_validator("repeat_interval_days")
+    @classmethod
+    def validate_repeat_interval_days(cls, v: Optional[int]) -> Optional[int]:
+        if v is not None and (v < 1 or v > MAX_REPEAT_INTERVAL_DAYS):
+            raise ValueError(f"打卡间隔范围 1-{MAX_REPEAT_INTERVAL_DAYS} 天")
+        return v
+
     @field_validator("end_mode")
     @classmethod
     def validate_end_mode(cls, v: int) -> int:
-        if v not in (0, 1, 2):
-            raise ValueError("结束方式只能为 0、1、2")
-        return v
-
-    @field_validator("total_target_count")
-    @classmethod
-    def validate_total_target_count(cls, v: Optional[int]) -> Optional[int]:
-        if v is not None and (v < 1 or v > 9999):
-            raise ValueError("目标打卡次数范围 1-9999")
+        if v not in (0, 2):
+            raise ValueError("结束方式只能为 0、2")
         return v
 
     @model_validator(mode="after")
-    def validate_end_mode_fields(self) -> "CreatePlan":
-        """按结束方式校验关联字段：按日期须有 end_date，按次数须有 total_target_count"""
+    def validate_repeat_and_end_fields(self) -> "CreatePlan":
+        """
+        按频率类型与结束方式校验关联字段
+        - repeat_type=1（指定日期）：日期非空且去重排序，首末日期即计划起止日期，
+          强制按日期结束（最后一日次日自动结束）
+        - repeat_type=2（按上次打卡间隔）：必须填写间隔天数
+        - repeat_type=0（每天）：兼容字段 repeat_weekdays 归一为 127
+        - 结束方式校验：按日期须有 end_date
+        """
+        if self.repeat_type == 1:
+            dates = sorted(set(self.repeat_dates or []))
+            if not dates:
+                raise ValueError("请至少添加一个打卡日期")
+            if len(dates) > MAX_REPEAT_DATES_PER_PLAN:
+                raise ValueError(f"指定日期数量不能超过 {MAX_REPEAT_DATES_PER_PLAN} 个")
+            self.repeat_dates = dates
+            self.start_date = dates[0]
+            self.end_date = dates[-1]
+            self.end_mode = 0
+            self.repeat_interval_days = None
+            self.repeat_weekdays = 127
+        elif self.repeat_type == 2:
+            if self.repeat_interval_days is None:
+                raise ValueError("按打卡间隔时必须设置间隔天数")
+            self.repeat_dates = None
+            self.repeat_weekdays = 127
+        else:
+            self.repeat_dates = None
+            self.repeat_interval_days = None
+            self.repeat_weekdays = 127
+
         if self.end_mode == 0:
             if self.end_date is None:
                 raise ValueError("按日期结束时必须选择结束日期")
             if self.end_date < self.start_date:
                 raise ValueError("结束日期不能早于开始日期")
-        elif self.end_mode == 1:
-            if self.total_target_count is None:
-                raise ValueError("按打卡次数结束时必须填写目标次数")
         return self
 
     @field_validator("notification_times")
@@ -185,7 +228,7 @@ class CreatePlan(BaseModel):
 
     @property
     def effective_end_date(self) -> date:
-        """按结束方式推导实际落库的结束日期：end_mode=1/2 用哨兵值（调度查询零改动即永续）"""
+        """按结束方式推导实际落库的结束日期：end_mode=2 用哨兵值（调度查询零改动即永续）"""
         if self.end_mode != 0:
             return PLAN_END_DATE_SENTINEL
         return self.end_date  # type: ignore[return-value]  # end_mode=0 已由 model_validator 保证非空

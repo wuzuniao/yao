@@ -19,7 +19,7 @@
   （防重键天然挡住已发过的），超过回放窗口的仍丢失，避免恢复后狂发陈旧通知
 - 批量预取：计划/打卡记录/防重日志/渠道四类数据各一次查询取回，内存匹配，
   消除逐时间点/逐渠道查询的 N+1（查询次数与窗口内分钟数无关）
-- 计划按重复星期位掩码过滤：非重复日（repeat_weekdays 位未命中）的计划整日跳过
+- 计划按频率类型过滤：非提醒日（每天/指定日期/按打卡间隔未命中）的计划整日跳过
 - 提醒次数（followup_count）驱动的触发模式：
   - 3（默认三段式，行为与历史版本一致）：
     准时（trigger_type=0）→ 超10分钟催办（trigger_type=1）→
@@ -271,7 +271,10 @@ class NotificationDispatcher:
         plan_result = await self.db.execute(
             select(CheckinPlan)
             .where(CheckinPlan.status == 1, or_(*date_filters))
-            .options(selectinload(CheckinPlan.notification_times))
+            .options(
+                selectinload(CheckinPlan.notification_times),
+                selectinload(CheckinPlan.repeat_dates),
+            )
         )
         plans = [p for p in plan_result.scalars().all() if p.notification_times]
         if not plans:

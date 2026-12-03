@@ -108,11 +108,12 @@
  *  - 已有计划列表：从数据库动态加载，按状态（进行中>暂停>已结束）+ 优先级（数字越小越靠前）+ 创建时间（新在前）排序
  *  - 就地展开编辑：点击已有计划卡片在卡片下方展开编辑表单（无标题，从卡片延伸），再次点击收缩
  *  - 新建计划：点击"新建计划"入口卡后隐藏所有已有计划，显示"新建计划"表单卡
- *  - 表单字段（新建/编辑共用 PlanForm 组件）：计划名称、备注、结束方式、起始日期（90/365天快捷）、
- *    重复星期（预设+多选）、提醒时间（每时间点独立的提醒次数 1/2/3 与等间隔 5-60 分钟）、
+ *  - 表单字段（新建/编辑共用 PlanForm 组件）：计划名称、备注、频率（每天/指定日期/按打卡间隔）、
+ *    起始日期（90/365天快捷）、结束方式、提醒时间（每时间点独立的提醒次数 1/2/3 与等间隔 5-60 分钟）、
  *    优先级（0-3单选框）、通知方式、任务状态
  *  - 通知方式：从 notification_channels 表查询当前用户已配置的通知渠道（站内信默认勾选逻辑在 PlanForm 内）
  *  - 保存计划：调用后端 API 写入 checkin_plans + plan_notification_times + plan_notification_channels
+ *    （指定日期频率额外写入 plan_repeat_dates）
  *  - 卡片标签联动：提醒时间 pills + 重复规则/结束方式标签（非默认配置时显示）
  */
 import { ref, onMounted, computed } from 'vue'
@@ -188,19 +189,19 @@ const planExtraPills = computed(() => {
   const map = {}
   for (const plan of plans.value) {
     const pills = []
-    const weekdays = plan.repeat_weekdays ?? 127
-    if (weekdays === 31) {
-      pills.push(t('plan.pillWeekday'))
-    } else if (weekdays === 96) {
-      pills.push(t('plan.pillWeekend'))
-    } else if (weekdays !== 127) {
-      pills.push(t('plan.pillCustomRepeat'))
+    // 频率标签：默认「每天」不显示；指定日期显示天数，按打卡间隔显示间隔天数
+    const repeatType = plan.repeat_type ?? 0
+    if (repeatType === 1) {
+      const dateCount = Array.isArray(plan.repeat_dates) ? plan.repeat_dates.length : 0
+      if (dateCount > 0) {
+        pills.push(t('plan.pillDates', { n: dateCount }))
+      }
+    } else if (repeatType === 2 && plan.repeat_interval_days) {
+      pills.push(t('plan.pillEveryDays', { n: plan.repeat_interval_days }))
     }
     const endMode = plan.end_mode ?? 0
     if (endMode === 2) {
       pills.push(t('plan.pillLongTerm'))
-    } else if (endMode === 1 && plan.total_target_count) {
-      pills.push(t('plan.pillCountEnd', { n: plan.total_target_count }))
     }
     map[plan.id] = pills
   }

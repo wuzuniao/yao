@@ -20,8 +20,13 @@ def _plan_to_dict(plan) -> dict:
         "start_date": plan.start_date.isoformat() if plan.start_date else None,
         "end_date": plan.end_date.isoformat() if plan.end_date else None,
         "repeat_weekdays": plan.repeat_weekdays,
+        "repeat_type": plan.repeat_type if plan.repeat_type is not None else 0,
+        "repeat_interval_days": plan.repeat_interval_days,
+        "next_remind_date": plan.next_remind_date.isoformat() if plan.next_remind_date else None,
+        "repeat_dates": sorted(
+            rd.repeat_date.isoformat() for rd in (plan.repeat_dates or [])
+        ),
         "end_mode": plan.end_mode,
-        "total_target_count": plan.total_target_count,
         "status": plan.status,
         "priority": plan.priority,
         "notification_times": [
@@ -74,8 +79,10 @@ async def create_plan(
             status=payload.status,
             priority=payload.priority,
             repeat_weekdays=payload.repeat_weekdays,
+            repeat_type=payload.repeat_type,
+            repeat_interval_days=payload.repeat_interval_days,
+            repeat_dates=payload.repeat_dates,
             end_mode=payload.end_mode,
-            total_target_count=payload.total_target_count,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -125,8 +132,10 @@ async def update_plan(
             status=payload.status,
             priority=payload.priority,
             repeat_weekdays=payload.repeat_weekdays,
+            repeat_type=payload.repeat_type,
+            repeat_interval_days=payload.repeat_interval_days,
+            repeat_dates=payload.repeat_dates,
             end_mode=payload.end_mode,
-            total_target_count=payload.total_target_count,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

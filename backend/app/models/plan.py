@@ -6,7 +6,7 @@ from sqlalchemy.sql import func
 
 from ..core.database import Base
 
-# 计划结束日期哨兵值：end_mode=1（按打卡次数）/2（长期不结束）时写入 end_date，
+# 计划结束日期哨兵值：end_mode=2（长期不结束）时写入 end_date，
 # 保证调度查询（end_date >= notify_date）零改动即永续；展示层按 end_mode 分支处理
 PLAN_END_DATE_SENTINEL = date(9999, 12, 31)
 
@@ -25,18 +25,39 @@ class CheckinPlan(Base):
     name = Column(String(100), nullable=False, comment="计划名称")
     remark = Column(String(255), nullable=True, comment="备注/描述")
     start_date = Column(Date, nullable=False, comment="开始日期")
-    end_date = Column(Date, nullable=False, comment="结束日期（end_mode=1/2时存9999-12-31哨兵）")
-    repeat_weekdays = Column(SmallInteger, nullable=False, default=127, comment="重复星期位掩码：bit0=周一…bit6=周日，127=每天，31=工作日，96=周末")
-    end_mode = Column(SmallInteger, nullable=False, default=0, comment="结束方式：0-按end_date，1-按打卡总次数，2-长期不结束")
-    total_target_count = Column(Integer, nullable=True, comment="目标打卡总次数（end_mode=1时生效，达标后自动置status=0）")
+    end_date = Column(Date, nullable=False, comment="结束日期（end_mode=2时存9999-12-31哨兵）")
+    repeat_weekdays = Column(SmallInteger, nullable=False, default=127, comment="重复星期位掩码（兼容字段，新计划恒为127=每天）")
+    repeat_type = Column(SmallInteger, nullable=False, default=0, comment="频率类型：0-每天，1-指定日期，2-按上次打卡间隔")
+    repeat_interval_days = Column(Integer, nullable=True, comment="按上次打卡间隔天数（repeat_type=2时生效）")
+    next_remind_date = Column(Date, nullable=True, comment="下次提醒日期（repeat_type=2时维护）")
+    end_mode = Column(SmallInteger, nullable=False, default=0, comment="结束方式：0-按end_date，2-长期不结束")
     status = Column(SmallInteger, nullable=False, default=1, comment="状态：1-进行中，2-暂停，0-已结束")
     priority = Column(Integer, nullable=False, default=3, comment="优先级：数字越小优先级越高（范围0-3，默认3）")
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
-    # 关联关系：通知时间点列表、关联通知渠道列表
+    # 关联关系：通知时间点列表、关联通知渠道列表、指定打卡日期列表
     notification_times = relationship("PlanNotificationTime", back_populates="plan", cascade="all, delete-orphan")
     channels = relationship("PlanNotificationChannel", back_populates="plan", cascade="all, delete-orphan")
+    repeat_dates = relationship("PlanRepeatDate", back_populates="plan", cascade="all, delete-orphan")
+
+
+class PlanRepeatDate(Base):
+    """
+    计划指定打卡日期表 ORM 模型（对应 wuzuniao_yao.plan_repeat_dates 表）
+    --------------------------------------------------------------------------
+    repeat_type=1（指定日期）时生效，仅这些日期需要打卡；
+    首末日期即计划的开始/结束日期，最后一日次日计划自动结束
+    """
+
+    __tablename__ = "plan_repeat_dates"
+
+    id = Column(BigInteger, primary_key=True, index=True)
+    plan_id = Column(BigInteger, ForeignKey("checkin_plans.id"), nullable=False, index=True, comment="所属计划ID")
+    repeat_date = Column(Date, nullable=False, comment="指定打卡日期")
+    created_at = Column(DateTime, server_default=func.now())
+
+    plan = relationship("CheckinPlan", back_populates="repeat_dates")
 
 
 class PlanNotificationTime(Base):

@@ -431,9 +431,19 @@ function todayDateStr() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-// 计划在某日是否为有效提醒日（日期范围内 + 重复星期位掩码命中；bit0=周一…bit6=周日）
+// 计划在某日是否为有效提醒日（日期范围内 + 频率类型命中）
+// - repeat_type=0 每天：兼容历史数据仍按 repeat_weekdays 位掩码判定（新计划恒 127）
+// - repeat_type=1 指定日期：日期清单命中
+// - repeat_type=2 按上次打卡间隔：next_remind_date <= 当日（到期未打卡每天提醒）
 function isPlanOnDate(plan, dateStr) {
   if (plan.start_date > dateStr || plan.end_date < dateStr) return false
+  const repeatType = plan.repeat_type ?? 0
+  if (repeatType === 1) {
+    return Array.isArray(plan.repeat_dates) && plan.repeat_dates.includes(dateStr)
+  }
+  if (repeatType === 2) {
+    return Boolean(plan.next_remind_date) && dateStr >= plan.next_remind_date
+  }
   const weekdays = plan.repeat_weekdays ?? 127
   const d = new Date(dateStr + 'T00:00:00')
   // JS getDay(): 0=周日…6=周六 → 位掩码 bit=(getDay()+6)%7（周一=0…周日=6）
@@ -491,7 +501,9 @@ function computeDayWindows(plan, dateStr, times) {
 // - 今日提醒日：先判前日末次提醒跨日补打段（凌晨 < prevExtEnd 时归属前日末次提醒），
 //   再按今日区间归属（末次区间跨日延伸段已过则无目标）
 // - 今日非提醒日：仅前日末次提醒的跨日补打窗口内可打卡（与后端 create_checkin 提醒日校验一致）
-function computePlanTarget(plan, times, nowMinutes) {
+// - checkedMinutes：该计划今日打卡记录（分钟数）；按打卡间隔计划打卡后 next_remind_date 前移，
+//   当日不再命中提醒日，用打卡记录兜底保持「已打卡」展示
+function computePlanTarget(plan, times, nowMinutes, checkedMinutes = []) {
   if (times.length === 0) return null
   const today = todayDateStr()
   const todayOn = isPlanOnDate(plan, today)
@@ -518,6 +530,10 @@ function computePlanTarget(plan, times, nowMinutes) {
     if (prevExtToday > 0 && nowMinutes < prevExtToday) {
       return { timeId: times[lastIdx].id, idx: lastIdx, intervalStart: 0, intervalEnd: prevExtToday, crossDay: true }
     }
+  }
+  // 按打卡间隔计划当日已打卡：next_remind_date 已前移，用打卡记录兜底为「已打卡」
+  if ((plan.repeat_type ?? 0) === 2 && (checkedMinutes || []).length > 0) {
+    return { timeId: times[lastIdx].id, idx: lastIdx, intervalStart: 0, intervalEnd: 1440, crossDay: false }
   }
   return null
 }
@@ -562,7 +578,7 @@ const checkinState = computed(() => {
   const nowMinutes = now.getHours() * 60 + now.getMinutes()
 
   // 当前打卡目标（今日区间或前日末次提醒跨日补打窗口；null=今日无可打卡目标）
-  const target = computePlanTarget(primaryPlan.value, times, nowMinutes)
+  const target = computePlanTarget(primaryPlan.value, times, nowMinutes, todayCheckinMinutes.value)
   if (!target) return { status: 'disabled' }
 
   // 长按重置：强制为 active（优先级最高，允许已打卡后重新打卡）
@@ -661,7 +677,7 @@ function computePlanSortKey(plan, nowMinutes, checkinMinutesList) {
   }
 
   // 当前打卡目标（含提醒日与跨日补打窗口判定；null=今日无可打卡目标）
-  const target = computePlanTarget(plan, times, nowMinutes)
+  const target = computePlanTarget(plan, times, nowMinutes, checkinMinutesList)
   if (!target) {
     // 今日非提醒日且不在跨日补打窗口：整组排后
     return { dateGroup: 1, group: 1, sortKey: Infinity, priority, createdAt }
