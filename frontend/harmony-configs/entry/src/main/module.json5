@@ -28,6 +28,10 @@
         "startWindowIcon": "$media:startIcon",
         "startWindowBackground": "$color:start_window_background",
         "exported": true,
+        // 屏幕方向：跟随传感器自动旋转（竖屏/横屏/反向均可）。
+        // 三折叠三屏态窗口为横向（Mate XT/XTs 约 1107×776vp），
+        // 不配置时鸿蒙默认按竖屏锁定，展开三屏不会自动转为横向。
+        "orientation": "auto_rotation",
         "skills": [
           {
             "entities": [

@@ -1,0 +1,12 @@
+/**
+ * wz-screen-orientation 对外接口声明
+ * --------------------------------------------------------------------------
+ * 与 utssdk/index.uts（非鸿蒙占位）及 utssdk/app-harmony/index.uts 保持同签名。
+ * 调用方（App.vue）据此在鸿蒙端按折叠形态切换应用方向。
+ */
+
+/**
+ * 设置应用窗口方向
+ * @param mode 'landscape' 横屏 / 'portrait' 竖屏 / 其他值视为 'auto' 自动旋转
+ */
+export function setScreenOrientation(mode: string): void;

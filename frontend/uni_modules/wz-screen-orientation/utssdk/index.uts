@@ -1,0 +1,14 @@
+/**
+ * wz-screen-orientation — 非鸿蒙平台占位实现
+ * --------------------------------------------------------------------------
+ * 屏幕方向控制仅在鸿蒙折叠屏场景使用，调用方通过 #ifdef APP-HARMONY 隔离；
+ * 本文件仅保证插件在其他平台可编译，不执行任何逻辑。
+ */
+
+/**
+ * 设置应用窗口方向（非鸿蒙平台空实现）
+ * @param mode 'landscape' / 'portrait' / 'auto'
+ */
+export function setScreenOrientation(mode: string): void {
+  // 非鸿蒙平台无折叠屏方向控制需求，空实现
+}

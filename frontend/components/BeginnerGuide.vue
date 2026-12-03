@@ -167,9 +167,17 @@ const highlightRect = computed(() => {
   }
 })
 
-// rpx 转 px（以 750rpx = screenWidth 为基准）
+// rpx 转 px（以 750rpx = 设备宽为基准）
 function rpxToPx(rpx) {
+  // #ifdef APP-HARMONY
+  // 鸿蒙端宽屏根字号已锁定为 375px 设计稿基准（见 App.vue），此处同步换算，
+  // 避免引导高亮圆角等尺寸随屏宽放大
+  const baseWidth = screenWidth.value > 480 ? 375 : screenWidth.value
+  return (rpx * baseWidth) / 750
+  // #endif
+  // #ifndef APP-HARMONY
   return (rpx * screenWidth.value) / 750
+  // #endif
 }
 
 // 高亮框圆角（px）：根据步骤配置的 shape 或目标长宽比自动选择

@@ -1,0 +1,94 @@
+{
+	"id": "wz-screen-orientation",
+	"displayName": "鸿蒙折叠屏方向控制",
+	"version": "1.0.0",
+	"description": "鸿蒙端折叠屏方向控制：三折叠展开为三屏（窗口宽约 1107vp）时主动切换为横屏，单屏/双屏恢复自动旋转，解决三屏态页面被系统旋转 90° 的问题。其他平台为空实现。",
+	"keywords": [
+		"鸿蒙",
+		"折叠屏",
+		"三折叠",
+		"屏幕方向",
+		"横屏"
+	],
+	"repository": "",
+	"engines": {
+		"HBuilderX": "^4.31"
+	},
+	"dcloudext": {
+		"type": "uts",
+		"sale": {
+			"regular": {
+				"price": "0.00"
+			},
+			"sourcecode": {
+				"price": "0.00"
+			}
+		},
+		"contact": {
+			"qq": ""
+		},
+		"declaration": {
+			"ads": "无",
+			"data": "不采集、不上传任何数据",
+			"permissions": "无"
+		},
+		"npmurl": "",
+		"darkmode": "√",
+		"i18n": "√",
+		"widescreen": "√"
+	},
+	"uni_modules": {
+		"dependencies": [],
+		"encrypt": [],
+		"platforms": {
+			"cloud": {
+				"tcb": "x",
+				"aliyun": "x",
+				"alipay": "x"
+			},
+			"client": {
+				"uni-app": {
+					"vue": {
+						"vue2": "-",
+						"vue3": "√"
+					},
+					"web": {
+						"safari": "-",
+						"chrome": "-"
+					},
+					"app": {
+						"vue": "√",
+						"nvue": "√",
+						"android": {
+							"extVersion": "1.0.0",
+							"minVersion": "21"
+						},
+						"ios": {
+							"extVersion": "1.0.0",
+							"minVersion": "12"
+						},
+						"harmony": {
+							"extVersion": "1.0.0",
+							"minVersion": "12"
+						}
+					},
+					"mp": {
+						"weixin": "-",
+						"alipay": "-",
+						"toutiao": "-",
+						"baidu": "-",
+						"kuaishou": "-",
+						"jd": "-",
+						"harmony": "-",
+						"qq": "-",
+						"lark": "-"
+					},
+					"quickapp": {
+						"huawei": "-",
+						"union": "-"
+					}
+				}
+			}
+		}
+	}
+}

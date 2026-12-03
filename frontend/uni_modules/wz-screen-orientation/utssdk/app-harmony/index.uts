@@ -1,0 +1,41 @@
+/**
+ * wz-screen-orientation — 鸿蒙端屏幕方向控制
+ * --------------------------------------------------------------------------
+ * 三折叠设备（Mate XT/XTs 等）展开为三屏时，物理屏幕为横向（约 1107×776vp），
+ * 但设备传感器方向仍可能是竖向，module.json5 的 auto_rotation 只会跟随传感器，
+ * 导致应用保持竖屏方向、内容被系统旋转 90°。
+ *
+ * 本插件通过鸿蒙窗口 API 主动设置应用方向：
+ *   - landscape：三屏态强制横屏（USER_ROTATION_LANDSCAPE）
+ *   - portrait：强制竖屏（USER_ROTATION_PORTRAIT）
+ *   - auto：单屏/双屏恢复自动旋转（AUTO_ROTATION，跟随用户持机方向）
+ *
+ * 调用方（App.vue）根据窗口长边判断折叠形态后传入对应模式。
+ * 参考：HarmonyOS window.setPreferredOrientation
+ *   https://developer.huawei.com/consumer/cn/doc/HarmonyOS-Guides/window-rotation
+ */
+import { window } from '@kit.ArkUI'
+
+/**
+ * 设置应用窗口方向
+ * @param mode 'landscape' 横屏 / 'portrait' 竖屏 / 其他值视为 'auto' 自动旋转
+ */
+export function setScreenOrientation(mode: string): void {
+  // UTSHarmony.getUIAbilityContext() 为 UTS 鸿蒙端内置能力上下文（与现有插件一致）
+  window.getLastWindow(UTSHarmony.getUIAbilityContext(), (err, win) => {
+    if (err.code) {
+      // 获取窗口失败时不中断业务，保持系统默认方向
+      return
+    }
+    if (mode === 'landscape') {
+      // 横屏范围内跟随传感器自动旋转（正/反横屏由系统按持机方向选择）。
+      // 不能用 USER_ROTATION_LANDSCAPE：它按当前姿态强制一个固定横屏方向，
+      // 三折叠展开时实测会选到反向横屏，导致画面整体倒转 180°。
+      win.setPreferredOrientation(window.Orientation.AUTO_ROTATION_LANDSCAPE).catch(() => {})
+    } else if (mode === 'portrait') {
+      win.setPreferredOrientation(window.Orientation.USER_ROTATION_PORTRAIT).catch(() => {})
+    } else {
+      win.setPreferredOrientation(window.Orientation.AUTO_ROTATION).catch(() => {})
+    }
+  })
+}
