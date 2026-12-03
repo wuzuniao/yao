@@ -50,8 +50,6 @@ const PAYLOAD_FILE = 'wz_biometric_vault_payload.txt'
 const DEBUG_FILE = 'wz_biometric_vault_debug.txt'
 /** GCM nonce 长度（12 字节标准值） */
 const GCM_NONCE_LEN = 12
-/** userAuth 认证结果码：用户取消（系统认证框点取消/负按钮） */
-const AUTH_RESULT_CODE_CANCEL = 12800003
 /** HUKS 错误码：密钥已失效（新录生物特征/清除锁屏密码，官方 errorcode-huks 列明场景） */
 const HUKS_ERR_KEY_INVALID = 12000012
 /** HUKS 错误码：密钥已被删除（有密文无密钥 → 密文作废） */
@@ -80,10 +78,24 @@ function payloadPath(): string | null {
 function debugLog(msg: string): void {
 	try {
 		const dir = UTSHarmony.getUIAbilityContext().filesDir
-		fs.appendSync(dir + '/' + DEBUG_FILE, Date.now().toString() + ' ' + msg + '\n')
+		// API 26 无 fileIo.appendSync：以追加模式打开后写入再关闭
+		const fd = fs.openSync(dir + '/' + DEBUG_FILE, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.APPEND).fd
+		try {
+			fs.writeSync(fd, Date.now().toString() + ' ' + msg + '\n')
+		} finally {
+			try { fs.closeSync(fd) } catch (e) { /* 关闭失败不影响主流程 */ }
+		}
 	} catch (e) {
 		// 诊断写盘失败不影响主流程
 	}
+}
+
+/** 将 catch 到的任意值收敛为 Error（ArkTS 仅允许 throw Error 类型） */
+function toError(e: any | null): Error {
+	if (e instanceof Error) {
+		return e as Error
+	}
+	return new Error(e == null ? 'wz_biometric_vault:unknown' : '' + e)
 }
 
 /** 平台异常取 HUKS/userAuth 错误码（普通 Error 无 code 属性时返回 -1） */
@@ -254,21 +266,24 @@ function userAuthFinger(challenge: Uint8Array, title: string): Promise<Uint8Arra
 			return
 		}
 		let finished = false
-		auth.on('result', {
-			onResult: (result: userAuth.AuthResult) => {
+		// 必须显式标注 IAuthCallback：UTS 对象字面量默认转 UTSJSONObject，
+		// 直接传 on('result') 会因类型不匹配导致 ArkTS 编译失败
+		const callback: userAuth.IAuthCallback = {
+			onResult: (result: userAuth.UserAuthResult) => {
 				if (finished) {
 					return
 				}
 				finished = true
-				if (result.code == 0 && result.token != null) {
+				if (result.result == userAuth.UserAuthResultCode.SUCCESS && result.token != null) {
 					resolve(result.token as Uint8Array)
-				} else if (result.code == AUTH_RESULT_CODE_CANCEL) {
-					reject(new Error(ERR_CANCEL + ' [' + result.code.toString() + ']'))
+				} else if (result.result == userAuth.UserAuthResultCode.CANCELED) {
+					reject(new Error(ERR_CANCEL + ' [' + result.result.toString() + ']'))
 				} else {
-					reject(new Error('wz_biometric_vault:auth fail [' + result.code.toString() + ']'))
+					reject(new Error('wz_biometric_vault:auth fail [' + result.result.toString() + ']'))
 				}
 			}
-		})
+		}
+		auth.on('result', callback)
 		try {
 			auth.start()
 		} catch (e) {
@@ -294,7 +309,8 @@ async function abortQuiet(handle: number): Promise<void> {
 
 /** 单次加密尝试：随机 nonce → init(空) → finish(明文) → base64(nonce++密文+tag) 落盘 */
 async function doEncryptOnce(plainToken: string): Promise<void> {
-	const nonce = cryptoFramework.createRand().generateRandSync(GCM_NONCE_LEN)
+	// API 26 的 generateRandomSync 返回 DataBlob（{ data: Uint8Array }），取 data 为原始字节
+	const nonce = cryptoFramework.createRandom().generateRandomSync(GCM_NONCE_LEN).data
 	const session = await huks.initSession(KEY_ALIAS, gcmOptions(nonce, huks.HuksKeyPurpose.HUKS_KEY_PURPOSE_ENCRYPT, new Uint8Array([])))
 	const result = await huks.finishSession(session.handle, gcmOptions(nonce, huks.HuksKeyPurpose.HUKS_KEY_PURPOSE_ENCRYPT, strToBytes(plainToken)))
 	const out = result.outData
@@ -328,7 +344,7 @@ async function doEncrypt(plainToken: string): Promise<void> {
 			await huks.generateKeyItem(KEY_ALIAS, genOptions())
 			return await doEncryptOnce(plainToken)
 		}
-		throw e
+		throw toError(e)
 	}
 }
 
@@ -413,7 +429,7 @@ async function doDecrypt(title: string): Promise<string> {
 		authToken = await userAuthFinger(challenge, title)
 	} catch (e) {
 		await abortQuiet(handle)
-		throw e as Error
+		throw toError(e)
 	}
 
 	try {
