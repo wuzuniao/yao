@@ -38,7 +38,7 @@ export default {
   nav: {
     home: 'Home',
     record: 'Records',
-    settings: 'Settings'
+    settings: 'Me'
   },
 
   // ===== Language & theme =====
@@ -135,8 +135,8 @@ export default {
     finish: 'Done',
     steps: {
       settingsTab: {
-        title: 'Tap "Settings"',
-        description: 'Tap "Settings" in the bottom navigation bar to open the settings page.'
+        title: 'Tap "Me"',
+        description: 'Tap "Me" in the bottom navigation bar to open the settings page.'
       },
       profileCard: {
         title: 'Tap your profile card',

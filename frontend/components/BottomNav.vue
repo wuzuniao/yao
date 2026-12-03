@@ -5,11 +5,7 @@
       :class="{ 'bottom-nav__item--active': active === 'home' }"
       @click="handleClick('home')"
     >
-      <image 
-        class="bottom-nav__icon bottom-nav__icon--home" 
-        :src="active === 'home' ? homeActive : homeInactive"
-        mode="aspectFit"
-      />
+      <view class="bottom-nav__icon bottom-nav__icon--home" />
       <text class="bottom-nav__text" :class="{ 'bottom-nav__text--active': active === 'home' }">{{ $t('nav.home') }}</text>
     </view>
 
@@ -18,11 +14,7 @@
       :class="{ 'bottom-nav__item--active': active === 'record' }"
       @click="handleClick('record')"
     >
-      <image 
-        class="bottom-nav__icon bottom-nav__icon--record" 
-        :src="active === 'record' ? recordActive : recordInactive"
-        mode="aspectFit"
-      />
+      <view class="bottom-nav__icon bottom-nav__icon--record" />
       <text class="bottom-nav__text" :class="{ 'bottom-nav__text--active': active === 'record' }">{{ $t('nav.record') }}</text>
     </view>
 
@@ -31,33 +23,17 @@
       :class="{ 'bottom-nav__item--active': active === 'settings' }"
       @click="handleClick('settings')"
     >
-      <image
-        class="bottom-nav__icon bottom-nav__icon--settings"
-        :src="active === 'settings' ? settingsActive : settingsInactive"
-        mode="aspectFit"
-      />
+      <view class="bottom-nav__icon bottom-nav__icon--settings" />
       <text class="bottom-nav__text" :class="{ 'bottom-nav__text--active': active === 'settings' }">{{ $t('nav.settings') }}</text>
     </view>
   </view>
 </template>
 
 <script setup>
-import homeActiveIcon from '../assets/images/dh_shouye_1.png'
-import homeInactiveIcon from '../assets/images/dh_shouye_0.png'
-import recordActiveIcon from '../assets/images/dh_jilu_1.png'
-import recordInactiveIcon from '../assets/images/dh_jilu_0.png'
-import settingsActiveIcon from '../assets/images/dh_shezhi_1.png'
-import settingsInactiveIcon from '../assets/images/dh_shezhi_0.png'
 import { useGuideTarget } from '../composables/useGuideTarget'
-import { useThemeIcon } from '../composables/useThemeIcon'
 
-// 图标按当前主题换色（green 用原图，其余主题用 static/theme-icons 产物）
-const homeActive = useThemeIcon('dh_shouye_1.png', homeActiveIcon)
-const homeInactive = useThemeIcon('dh_shouye_0.png', homeInactiveIcon)
-const recordActive = useThemeIcon('dh_jilu_1.png', recordActiveIcon)
-const recordInactive = useThemeIcon('dh_jilu_0.png', recordInactiveIcon)
-const settingsActive = useThemeIcon('dh_shezhi_1.png', settingsActiveIcon)
-const settingsInactive = useThemeIcon('dh_shezhi_0.png', settingsInactiveIcon)
+// 图标为内联 SVG 矢量图（见样式区 mask-image），无位图资源；
+// 颜色由 --color-text-secondary / --color-brand 语义令牌驱动，随主题自动适配
 
 useGuideTarget('home-tab', '.guide-target-home-tab')
 useGuideTarget('settings-tab', '.guide-target-settings-tab')
@@ -129,23 +105,43 @@ function handleClick(type) {
   background: var(--color-brand-bg);
 }
 
+/* 图标为内联 SVG 矢量图：mask 仅取形状，实际颜色由 background-color 语义令牌决定，
+ * 随主题自动换色且任意分辨率清晰；base64 内的 black 仅作遮罩不参与显示 */
 .bottom-nav__icon {
   display: block;
+  background-color: var(--color-text-secondary);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+.bottom-nav__item--active .bottom-nav__icon {
+  background-color: var(--color-brand);
 }
 
 .bottom-nav__icon--home {
   width: 32rpx;
   height: 36rpx;
+  -webkit-mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxOCIgdmlld0JveD0iMCAwIDE2IDE4Ij48cGF0aCBkPSJNOCAxLjUgMSA3LjVWMTdoNU0xMCAxN2g1VjcuNUw4IDEuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0ic3F1YXJlIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTYgMTd2LTZoNHY2IiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJzcXVhcmUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=');
+  mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxOCIgdmlld0JveD0iMCAwIDE2IDE4Ij48cGF0aCBkPSJNOCAxLjUgMSA3LjVWMTdoNU0xMCAxN2g1VjcuNUw4IDEuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0ic3F1YXJlIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTYgMTd2LTZoNHY2IiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJzcXVhcmUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=');
 }
 
 .bottom-nav__icon--record {
   width: 36rpx;
   height: 40rpx;
+  -webkit-mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxOCIgaGVpZ2h0PSIyMCIgdmlld0JveD0iMCAwIDE4IDIwIj48cmVjdCB4PSIxIiB5PSIyIiB3aWR0aD0iMTYiIGhlaWdodD0iMTciIHJ4PSIxIiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCBkPSJNNCAwdjNNMTQgMHYzTTEgNi41aDE2IiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjIiLz48L3N2Zz4=');
+  mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxOCIgaGVpZ2h0PSIyMCIgdmlld0JveD0iMCAwIDE4IDIwIj48cmVjdCB4PSIxIiB5PSIyIiB3aWR0aD0iMTYiIGhlaWdodD0iMTciIHJ4PSIxIiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCBkPSJNNCAwdjNNMTQgMHYzTTEgNi41aDE2IiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjIiLz48L3N2Zz4=');
 }
 
+/* 设置 tab 文案为「我的」，图标为人形轮廓（参考 jin 项目 mine.svg） */
 .bottom-nav__icon--settings {
   width: 42rpx;
-  height: 48rpx;
+  height: 42rpx;
+  -webkit-mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDE2IDE2IiBmaWxsPSJub25lIj48Y2lyY2xlIGN4PSI4IiBjeT0iNC45IiByPSIyLjg2NyIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjMzMyIvPjxwYXRoIGQ9Ik0yLjY2NyAxNC41VjEyLjlDMi42NjcgMTAuOTcgNC4yMzcgOS40IDYuMTY3IDkuNEg5LjgzM0MxMS43NjMgOS40IDEzLjMzMyAxMC45NyAxMy4zMzMgMTIuOVYxNC41IiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjEuMzMzIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=');
+  mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDE2IDE2IiBmaWxsPSJub25lIj48Y2lyY2xlIGN4PSI4IiBjeT0iNC45IiByPSIyLjg2NyIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjMzMyIvPjxwYXRoIGQ9Ik0yLjY2NyAxNC41VjEyLjlDMi42NjcgMTAuOTcgNC4yMzcgOS40IDYuMTY3IDkuNEg5LjgzM0MxMS43NjMgOS40IDEzLjMzMyAxMC45NyAxMy4zMzMgMTIuOVYxNC41IiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjEuMzMzIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=');
 }
 
 .bottom-nav__text {
@@ -188,7 +184,7 @@ function handleClick(type) {
   }
   .bottom-nav__icon--settings {
     width: 21px;
-    height: 24px;
+    height: 21px;
   }
   .bottom-nav__text {
     font-size: 14px;

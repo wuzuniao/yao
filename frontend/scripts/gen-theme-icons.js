@@ -3,8 +3,11 @@
  * 主题图标批量换色脚本（构建期方案）
  *
  * 用法：node scripts/gen-theme-icons.js（或 npm run gen:theme-icons）
- * 输入：assets/images/ 下 16 个参与换色的 PNG（wise/green 主题原图）
+ * 输入：assets/images/ 下 10 个参与换色的 PNG（wise/green 主题原图）
  * 输出：static/theme-icons/{主题}/{图标名}.png，共 9 套（green 主题不生成，运行时直接引用原图）
+ *
+ * 注：底部导航图标（首页/记录/设置）已改为内联 SVG（mask + CSS 语义令牌换色），
+ *    不再参与本脚本的 PNG 换色。
  *
  * 换色规则（与 wise 主题的颜色对比关系对齐）：
  * 1. 逐像素最近锚点匹配（RGB 欧氏距离 ≤ MATCH_DIST）→ 替换为主题目标色，保留 alpha 抗锯齿形状；
@@ -51,12 +54,6 @@ const THEMES = {
  * 特殊图标（bell/holes/znx）由 resolveAnchors 单独处理。
  */
 const ICONS = [
-  { file: 'dh_shouye_0.png', anchors: [{ from: '#454745', key: 'n90', bg: 'card', min: 3 }] },
-  { file: 'dh_jilu_0.png', anchors: [{ from: '#454745', key: 'n90', bg: 'card', min: 3 }] },
-  { file: 'dh_shezhi_0.png', anchors: [{ from: '#454745', key: 'n90', bg: 'card', min: 3 }] },
-  { file: 'dh_shouye_1.png', anchors: [{ from: '#2f6c00', key: 'base', bg: 'card', min: 2.5 }] },
-  { file: 'dh_jilu_1.png', anchors: [{ from: '#2f6c00', key: 'base', bg: 'card', min: 2.5 }] },
-  { file: 'dh_shezhi_1.png', anchors: [{ from: '#2f6c00', key: 'base', bg: 'card', min: 2.5 }] },
   { file: 'fanhui.png', anchors: [{ from: '#2f6c00', key: 'base', bg: 'page', min: 2.5 }] },
   { file: 'jia_jihua.png', anchors: [{ from: '#2f6c00', key: 'base', bg: 'card', min: 2.5 }] },
   { file: 'jia_shijian.png', anchors: [{ from: '#2f6c00', key: 'base', bg: 'card', min: 2.5 }] },

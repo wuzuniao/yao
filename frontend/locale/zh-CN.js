@@ -47,7 +47,7 @@ export default {
   nav: {
     home: '首页',
     record: '记录',
-    settings: '设置'
+    settings: '我的'
   },
 
   // ===== 语言与主题名称 =====
@@ -144,8 +144,8 @@ export default {
     finish: '完成',
     steps: {
       settingsTab: {
-        title: '点击「设置」',
-        description: '在底部导航栏中点击「设置」按钮，进入设置页面。'
+        title: '点击「我的」',
+        description: '在底部导航栏中点击「我的」按钮，进入设置页面。'
       },
       profileCard: {
         title: '点击用户资料卡',

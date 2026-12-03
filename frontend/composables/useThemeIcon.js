@@ -10,7 +10,7 @@ import { useThemeStore } from '../store/modules/theme'
  *   （由 scripts/gen-theme-icons.js 生成，映射规则与 global.scss 各主题 palette 对齐，
  *   白色图标/头像/二维码/删除红/微信绿图标不参与换色，仍引用原图）。
  *
- * @param {string} name 图标文件名，须与 assets/images 内原图同名（如 'dh_shouye_1.png'）
+ * @param {string} name 图标文件名，须与 assets/images 内原图同名（如 'fanhui.png'）
  * @param {string} original 原图静态 import 地址（green 主题回落值）
  * @returns {import('vue').ComputedRef<string>} 当前主题应使用的图标地址
  */
