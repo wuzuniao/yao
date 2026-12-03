@@ -38,7 +38,9 @@
           </view>
         </view>
 
-        <!-- 会员卡片（仅谷歌/鸿蒙商店分发渠道且登录的普通用户 role=0 可见；深色权益卡，样式与内容均为纯前端静态展示） -->
+        <!-- #ifndef MP-WEIXIN -->
+        <!-- 会员引导卡片：仅已登录的普通用户可见（黑铁及以上会员、管理员隐藏）；
+             微信小程序端任何情况下都不显示，条件编译整体移出；其余端为法币支付展示 -->
         <view v-if="showMemberCard" class="settings-page__member-card">
           <view class="settings-page__member-glow"></view>
           <view class="settings-page__member-info">
@@ -59,6 +61,7 @@
             <text class="settings-page__member-btn-text">{{ $t('settings.memberBuyNow') }}</text>
           </view>
         </view>
+        <!-- #endif -->
 
         <!-- 公告管理已随「公告管理迁移 auth」（2026-10-02）下线：管理员经 auth 前端管理公告 -->
       </view>
@@ -129,9 +132,9 @@
  *  - 用户资料卡：展示昵称、个性签名、头像
  *    - 已登录：显示用户信息，点击跳转 profile.vue
  *    - 未登录：用户名显示"请登录"，点击跳转 login.vue
- *  - 会员卡片：深色权益卡（徽章、主题权益标题、价格、抢购按钮），
- *    仅「谷歌商店/鸿蒙商店」分发渠道且登录的黑铁及以上会员或管理员显示；
- *    微信小程序/H5/其他安卓商店渠道包/iOS 及未登录、普通会员隐藏
+ *  - 会员引导卡片：深色权益卡（徽章、主题权益标题、价格、抢购按钮），
+ *    仅已登录且为普通用户时显示；已登录且为黑铁及以上会员或管理员时隐藏；
+ *    微信小程序端任何情况下都不显示（条件编译整体移出），其余端为法币支付展示
  *  - 资料卡双版式：未登录/普通会员用普通白卡版式；
  *    黑铁及以上或管理员用会员版式（Kinetic Asymmetric Cut：上绿横幅 + 下深信息板，
  *    横幅徽标动态显示会员档位名——黑铁/青铜/白银/黄金/管理员（不含「会员」后缀））
@@ -199,30 +202,15 @@ const memberTierName = computed(() => {
 // （Kinetic Asymmetric Cut 设计稿版式；普通会员/未登录走普通版式）
 const isMemberProfile = computed(() => isAdmin.value || memberLevel.value >= 2)
 
-// 会员卡片渠道可见性：仅「谷歌商店」「鸿蒙商店」两种分发方式可见——
-// Android：云打包须勾选 Google Play 渠道出包（渠道 id 'google'，提交 Google Play 上架也必须用该渠道包），
-//   运行时经 plus.runtime.channel 读取（官方文档 tutorial/build/AndroidChannel.html）；
-//   其他安卓商店渠道包（huawei/xiaomi/oppo/vivo/yyb/360 等）与未勾渠道的普通包/调试基座该值非
-//   'google' → 不显示；iOS 无渠道包概念，恒不显示
-// 鸿蒙：唯一分发渠道即华为应用市场，编译期直接放行
-let memberChannelVisible = false
-// #ifdef APP-HARMONY
-memberChannelVisible = true
-// #endif
-// #ifdef APP-PLUS
-memberChannelVisible = plus.runtime.channel === 'google'
-// #endif
-
-// 是否显示会员卡片：允许的分发渠道（谷歌/鸿蒙商店）且登录且为黑铁及以上
-// 会员或管理员（memberLevel ≥ 2 或 admin）时显示；
-// 未登录、普通会员或非允许渠道（小程序/H5/其他安卓商店/iOS）均隐藏
+// 是否显示会员引导卡片：已登录且为普通用户
+// （黑铁及以上会员 memberLevel ≥ 2、管理员均不再展示引导；微信小程序端模板已条件编译移出）
 const showMemberCard = computed(
-  () => memberChannelVisible && !!userStore.userInfo && (isAdmin.value || memberLevel.value >= 2)
+  () => !!userStore.userInfo && !isAdmin.value && memberLevel.value < 2
 )
 
-// 管理员状态变化会导致会员卡片显隐变化（设置页布局变化），
+// 会员引导卡片显隐会改变设置页布局（资料卡与功能入口之间多一张卡），
 // 引导激活时需重新查询所有目标位置，确保高亮与实际按钮匹配
-watch(isAdmin, () => {
+watch(showMemberCard, () => {
   if (!guideStore.isActive) return
   nextTick(() => {
     setTimeout(() => {
@@ -354,7 +342,7 @@ function goPlan() {
   uni.navigateTo({ url: '/pages/index/plan' })
 }
 
-// 会员卡片「立即抢购」→ 会员支付页（user 分包，前端静态页）
+// 会员引导卡片「立即抢购」→ 会员支付页（法币支付仅界面展示，本次不实现具体支付功能）
 function goMemberPay() {
   navigate('/pages/user/member-pay')
 }
