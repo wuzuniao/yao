@@ -1092,7 +1092,7 @@ function handleLogout() {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 64rpx;
+  gap: 32rpx;
 }
 
 /* ===== 分组卡片 ===== */
@@ -1465,7 +1465,7 @@ function handleLogout() {
   /* 页面主容器：锁定 padding 与分组间距 */
   .profile-page__main {
     padding: 105px 24px 32px;
-    gap: 32px;
+    gap: 16px;
   }
 
   /* 分组卡片圆角 */

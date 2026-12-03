@@ -414,7 +414,7 @@ function goAgreement() {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 64rpx;
+  gap: 32rpx;
 }
 
 /* ===== 用户资料卡片 ===== */
@@ -634,8 +634,6 @@ function goAgreement() {
   width: 100%;
   /* 中文内容自然高度恰为 512rpx，min-height 兜底防其他语言文案更短时卡片塌缩 */
   min-height: 512rpx;
-  /* near-group 间距 32rpx + 此处 32rpx = 64rpx（设计稿两卡间距 32px） */
-  margin-top: 32rpx;
   padding: 48rpx;
   box-sizing: border-box;
   border-radius: 24rpx;
@@ -926,7 +924,7 @@ function goAgreement() {
   }
   .settings-page__main {
     padding: 105px 24px 0;
-    gap: 32px;
+    gap: 16px;
   }
   /* 用户资料卡片 */
   .settings-page__profile-card {
@@ -992,7 +990,6 @@ function goAgreement() {
   /* 会员卡片 */
   .settings-page__member-card {
     min-height: 256px;
-    margin-top: 16px;
     padding: 24px;
     border-radius: 12px;
     gap: 24px;
