@@ -173,8 +173,9 @@
  * 1) 根字号锁定：App 端 rpx 默认随屏宽等比换算（折叠屏展开约 700+vp 时元素放大约 2 倍）。
  *    宽屏下固定为 375px 设计稿基准：375 / 23.4375 = 16px，字号与控件不再放大；
  *    Android 另有 pages.json 的 rpxCalcMaxDeviceWidth 兜底运行时换算。
- * 2) 内容限宽：单屏（约 350vp）与双屏（712vp）天然不超过 712px，铺满自身宽度；
- *    三屏（约 1107vp）收窄到双屏最大宽度 712px 居中，不随三屏继续铺满全宽。
+ * 2) 内容限宽：单屏（约 350vp）天然不超过 600px，铺满自身宽度；
+ *    双屏（712vp）收窄到 600px 居中（左右各留约 56px 空白），不铺满全宽；
+ *    三屏（约 1107vp）同样以 600px 上限居中，不随窗口变宽继续铺满。
  *    限宽不放进媒体查询：三屏无论窗口当前方向如何都稳定生效。
  * 3) 限宽边界：页面根与两侧 .app-root 背景同为 --page-bg-color，且不添加任何阴影，避免视觉切割。
  * 断点 480px 与 pages.json 的 rpxCalcMaxDeviceWidth 保持一致。 */
@@ -186,18 +187,18 @@
 }
 /* 页面根统一限宽：16 个页面根 view 均绑定 :data-theme（见 main.js themeMixin），
  * 排除 app-root 根容器后直接约束页面根宽度，不依赖页面容器是否脱离 .app-root__inner，
- * 三屏（约 1107px）稳定收窄到双屏最大宽度 712px 并居中；单屏/双屏天然低于该值不受影响。
+ * 双屏（712px）/三屏（约 1107px）稳定收窄到 600px 并居中；单屏（约 350px）天然低于该值不受影响。
  * 页面根背景色与两侧 .app-root 背景同为 --page-bg-color，且无阴影，边界不会视觉切割。 */
 [data-theme]:not(.app-root) {
 	width: 100%;
-	max-width: 712px;
+	max-width: 600px;
 	margin: 0 auto;
 }
 /* 兜底：页面根未绑定 data-theme 时，由根容器内层限宽 */
 .app-root__inner {
 	position: relative;
 	width: 100%;
-	max-width: 712px;
+	max-width: 600px;
 	margin: 0 auto;
 }
 /* #endif */
