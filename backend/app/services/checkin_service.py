@@ -182,12 +182,15 @@ class CheckinService:
         )
         return result.scalar_one_or_none()
 
-    async def list_by_month(self, user_id: int, year: int, month: int) -> list[int]:
+    async def list_by_month(
+        self, user_id: int, year: int, month: int, plan_status: int | None = None
+    ) -> list[int]:
         """
         查询用户某月所有打卡记录的日期列表
         - 使用日期范围比较（避免 extract 函数的时区/兼容问题）
         - 返回当月有打卡记录的日期（day of month）列表
         - 用于日历小绿点标识
+        - plan_status 非空时仅统计该状态计划（1-进行中 2-暂停 0-已结束）的打卡
         """
         # 构建当月起止时间（用于范围查询）
         first_day = datetime(year, month, 1)
@@ -196,14 +199,17 @@ class CheckinService:
         else:
             next_month_first = datetime(year, month + 1, 1)
 
+        conditions = [
+            CheckinRecord.user_id == user_id,
+            CheckinRecord.actual_time >= first_day,
+            CheckinRecord.actual_time < next_month_first,
+        ]
+        if plan_status is not None:
+            conditions.append(CheckinPlan.status == plan_status)
         result = await self.db.execute(
-            select(CheckinRecord.actual_time).where(
-                and_(
-                    CheckinRecord.user_id == user_id,
-                    CheckinRecord.actual_time >= first_day,
-                    CheckinRecord.actual_time < next_month_first,
-                )
-            )
+            select(CheckinRecord.actual_time)
+            .join(CheckinPlan, CheckinPlan.id == CheckinRecord.plan_id)
+            .where(and_(*conditions))
         )
         # 在 Python 中提取 day（避免 SQL DAY() 函数的时区问题）
         days = set()
@@ -213,7 +219,9 @@ class CheckinService:
                 days.add(dt.day)
         return sorted(days)
 
-    async def list_range_stats(self, user_id: int, start_date: date, end_date: date) -> dict:
+    async def list_range_stats(
+        self, user_id: int, start_date: date, end_date: date, plan_status: int | None = None
+    ) -> dict:
         """
         查询用户指定日期区间的打卡统计（用于记录页年/自定义粒度的总览与趋势图）
         - 仅统计区间内存在打卡记录的计划（总览与趋势图口径一致）
@@ -224,9 +232,17 @@ class CheckinService:
           - series[].points：按日期去重的趋势点，取当日该时间点首次打卡时刻
             （minutes=当日分钟数，time=HH:MM）
         - 计划按 priority、创建时间升序返回，前端每个计划渲染一张图、每个时间点一条折线
+        - plan_status 非空时仅统计该状态计划（1-进行中 2-暂停 0-已结束）的打卡
         """
         range_start = datetime.combine(start_date, dt_time(0, 0, 0))
         range_end = datetime.combine(end_date + timedelta(days=1), dt_time(0, 0, 0))
+        conditions = [
+            CheckinRecord.user_id == user_id,
+            CheckinRecord.actual_time >= range_start,
+            CheckinRecord.actual_time < range_end,
+        ]
+        if plan_status is not None:
+            conditions.append(CheckinPlan.status == plan_status)
         result = await self.db.execute(
             select(
                 CheckinRecord.plan_id,
@@ -235,13 +251,7 @@ class CheckinService:
                 CheckinRecord.actual_time,
             )
             .join(CheckinPlan, CheckinPlan.id == CheckinRecord.plan_id)
-            .where(
-                and_(
-                    CheckinRecord.user_id == user_id,
-                    CheckinRecord.actual_time >= range_start,
-                    CheckinRecord.actual_time < range_end,
-                )
-            )
+            .where(and_(*conditions))
             .order_by(
                 CheckinPlan.priority.asc(),
                 CheckinPlan.created_at.asc(),
@@ -354,12 +364,15 @@ class CheckinService:
 
         return min(times, key=distance).id
 
-    async def list_day_detail(self, user_id: int, day_date: date) -> list[dict]:
+    async def list_day_detail(
+        self, user_id: int, day_date: date, plan_status: int | None = None
+    ) -> list[dict]:
         """
         查询用户某天的打卡详情（含计划提醒时间与跨日补打记录）
         - 当日计划行：仅展示查看日期为有效提醒日（日期范围 + 频率类型，不限 status）的计划，
           每个提醒时间按匹配区间判定是否已打卡；末次提醒区间跨日延伸，
           次日凌晨的补打记录会使查看日末次提醒行显示为已打卡
+        - plan_status 非空时仅展示该状态计划（1-进行中 2-暂停 0-已结束）的行
         - 跨天记录行（is_cross_day=true）：查看日凌晨的打卡归属前一日末次提醒，
           即便前一日计划在查看日已非提醒日（如仅工作日计划周六凌晨补打），也展示该记录
         - 同一提醒时间多次打卡：合并为一行展示，返回首次/末次打卡时间及打卡次数
@@ -372,15 +385,16 @@ class CheckinService:
 
         # 1. 查询当日与前一日有效提醒日的计划（日期范围过滤后按频率类型筛选，不限 status）
         # 当日计划产生主明细行；前一日计划用于跨天补打记录块与当日首区间起点计算
+        plan_conditions = [
+            CheckinPlan.user_id == user_id,
+            CheckinPlan.start_date <= day_date,
+            CheckinPlan.end_date >= prev_date,
+        ]
+        if plan_status is not None:
+            plan_conditions.append(CheckinPlan.status == plan_status)
         plans_result = await self.db.execute(
             select(CheckinPlan)
-            .where(
-                and_(
-                    CheckinPlan.user_id == user_id,
-                    CheckinPlan.start_date <= day_date,
-                    CheckinPlan.end_date >= prev_date,
-                )
-            )
+            .where(and_(*plan_conditions))
             .options(
                 selectinload(CheckinPlan.notification_times),
                 selectinload(CheckinPlan.repeat_dates),

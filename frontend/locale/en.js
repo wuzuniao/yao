@@ -343,6 +343,7 @@ export default {
     tabMonth: 'Month',
     tabYear: 'Year',
     tabCustom: 'Custom',
+    filterAll: 'All',
     overviewTitle: 'Check-in overview',
     planCountLabel: 'Plans',
     checkinCountLabel: 'Check-ins',

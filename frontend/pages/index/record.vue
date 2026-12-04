@@ -4,39 +4,78 @@
 
     <view class="record-page__main">
       <view class="record-page__top">
-        <!-- 粒度切换行：月 / 年 + 独立自定义按钮 -->
+        <!-- 粒度切换行：月 / 年 + 独立自定义按钮（左对齐），右侧计划状态筛选 -->
         <view class="record-page__tabs">
-          <view class="record-page__tabs-group">
-            <view
-              class="record-page__tab"
-              :class="{ 'record-page__tab--active': activeTab === 'month' }"
-              @click="switchTab('month')"
-            >
-              <text
-                class="record-page__tab-text"
-                :class="{ 'record-page__tab-text--active': activeTab === 'month' }"
-              >{{ $t('record.tabMonth') }}</text>
+          <view class="record-page__tabs-left">
+            <view class="record-page__tabs-group">
+              <view
+                class="record-page__tab"
+                :class="{ 'record-page__tab--active': activeTab === 'month' }"
+                @click="switchTab('month')"
+              >
+                <text
+                  class="record-page__tab-text"
+                  :class="{ 'record-page__tab-text--active': activeTab === 'month' }"
+                >{{ $t('record.tabMonth') }}</text>
+              </view>
+              <view
+                class="record-page__tab"
+                :class="{ 'record-page__tab--active': activeTab === 'year' }"
+                @click="switchTab('year')"
+              >
+                <text
+                  class="record-page__tab-text"
+                  :class="{ 'record-page__tab-text--active': activeTab === 'year' }"
+                >{{ $t('record.tabYear') }}</text>
+              </view>
             </view>
             <view
-              class="record-page__tab"
-              :class="{ 'record-page__tab--active': activeTab === 'year' }"
-              @click="switchTab('year')"
+              class="record-page__custom-btn"
+              :class="{ 'record-page__custom-btn--active': activeTab === 'custom' }"
+              @click="switchTab('custom')"
             >
               <text
-                class="record-page__tab-text"
-                :class="{ 'record-page__tab-text--active': activeTab === 'year' }"
-              >{{ $t('record.tabYear') }}</text>
+                class="record-page__custom-text"
+                :class="{ 'record-page__custom-text--active': activeTab === 'custom' }"
+              >{{ $t('record.tabCustom') }}</text>
             </view>
           </view>
-          <view
-            class="record-page__custom-btn"
-            :class="{ 'record-page__custom-btn--active': activeTab === 'custom' }"
-            @click="switchTab('custom')"
-          >
-            <text
-              class="record-page__custom-text"
-              :class="{ 'record-page__custom-text--active': activeTab === 'custom' }"
-            >{{ $t('record.tabCustom') }}</text>
+          <!-- 计划状态筛选：点击展开选项，默认全部 -->
+          <view class="record-page__filter">
+            <view
+              class="record-page__filter-btn"
+              :class="{ 'record-page__filter-btn--active': planStatusFilter !== null }"
+              @click="toggleFilterMenu"
+            >
+              <text
+                class="record-page__filter-text"
+                :class="{ 'record-page__filter-text--active': planStatusFilter !== null }"
+              >{{ currentStatusFilterLabel }}</text>
+              <view
+                class="record-page__filter-caret"
+                :class="{ 'record-page__filter-caret--active': planStatusFilter !== null }"
+              ></view>
+            </view>
+            <template v-if="showFilterMenu">
+              <view class="record-page__filter-mask" @click="closeFilterMenu"></view>
+              <view class="record-page__filter-menu">
+                <view
+                  v-for="option in statusFilterOptions"
+                  :key="String(option.value)"
+                  class="record-page__filter-option"
+                  @click="selectStatusFilter(option.value)"
+                >
+                  <text
+                    class="record-page__filter-option-text"
+                    :class="{ 'record-page__filter-option-text--selected': planStatusFilter === option.value }"
+                  >{{ option.label }}</text>
+                  <view
+                    v-if="planStatusFilter === option.value"
+                    class="record-page__filter-option-dot"
+                  ></view>
+                </view>
+              </view>
+            </template>
           </view>
         </view>
 
@@ -332,7 +371,8 @@
  * --------------------------------------------------------------------------
  * 功能：按粒度展示打卡记录（月历明细 / 年报 / 自定义区间报表）
  *  - 顶部通知按钮（NoticeButton）
- *  - 粒度切换行：月 / 年 Tab + 右侧独立「自定义」按钮
+ *  - 粒度切换行：月 / 年 Tab + 独立「自定义」按钮（左对齐）+ 右侧计划状态筛选按钮
+ *    （按钮文案显示当前状态，默认「全部」；可选 全部 / 进行中 / 暂停 / 已结束）
  *  - 月粒度：
  *    - 年份选择器（picker，默认当前年份）
  *    - 月份选择器（picker，默认当前月份）
@@ -406,6 +446,27 @@ const monthIndex = computed(() => months.value.indexOf(currentMonth.value))
 const activeTab = ref('month')
 // 折线颜色档位数量（与 global.scss 的 --color-chart-1..8 对应）
 const chartColorCount = 8
+
+// ===== 计划状态筛选（各粒度通用，默认全部） =====
+// null=全部；1=进行中；2=暂停；0=已结束
+const planStatusFilter = ref(null)
+// 筛选下拉菜单展开状态
+const showFilterMenu = ref(false)
+// 筛选项文案（随语言切换即时更新）
+const statusFilterOptions = computed(() => {
+  void languageStore.current
+  return [
+    { value: null, label: t('record.filterAll') },
+    { value: 1, label: t('plan.statusActive') },
+    { value: 2, label: t('plan.statusPaused') },
+    { value: 0, label: t('plan.statusEnded') }
+  ]
+})
+// 筛选按钮文案：显示当前选中的计划状态（默认全部）
+const currentStatusFilterLabel = computed(() => {
+  const option = statusFilterOptions.value.find((item) => item.value === planStatusFilter.value)
+  return option ? option.label : t('record.filterAll')
+})
 
 // 自定义区间（默认最近三个月；结束日期不超过今天）
 const todayValue = formatDateValue(new Date())
@@ -630,7 +691,7 @@ async function loadMonthCheckins() {
     return
   }
   try {
-    const res = await listMonthCheckins(currentYear.value, currentMonth.value)
+    const res = await listMonthCheckins(currentYear.value, currentMonth.value, planStatusFilter.value)
     if (res.code === 0 && res.data) {
       checkedDays.value = res.data.checked_days || []
     }
@@ -647,7 +708,7 @@ async function loadDayCheckins(day) {
   isLoadingDay.value = true
   hasLoadError.value = false
   try {
-    const res = await listDayCheckins(dateStr)
+    const res = await listDayCheckins(dateStr, planStatusFilter.value)
     if (res.code === 0 && res.data) {
       dayRecords.value = res.data
     } else {
@@ -695,7 +756,7 @@ async function loadRangeStats() {
   chartWidth.value = 0
   chartHeight.value = 0
   try {
-    const res = await getRangeStats(start, end)
+    const res = await getRangeStats(start, end, planStatusFilter.value)
     if (seq !== statsRequestSeq) return
     if (res.code === 0 && res.data) {
       rangeStats.value = res.data
@@ -816,6 +877,31 @@ function switchTab(tab) {
         selectedDay.value = today.getDate()
         loadDayCheckins(today.getDate())
       }
+    }
+  } else {
+    loadRangeStats()
+  }
+}
+
+// 展开 / 收起计划状态筛选菜单
+function toggleFilterMenu() {
+  showFilterMenu.value = !showFilterMenu.value
+}
+
+// 关闭计划状态筛选菜单（点击遮罩）
+function closeFilterMenu() {
+  showFilterMenu.value = false
+}
+
+// 选择计划状态并刷新当前粒度数据（全部时清空筛选）
+function selectStatusFilter(value) {
+  showFilterMenu.value = false
+  if (planStatusFilter.value === value) return
+  planStatusFilter.value = value
+  if (activeTab.value === 'month') {
+    loadMonthCheckins()
+    if (selectedDay.value !== null) {
+      loadDayCheckins(selectedDay.value)
     }
   } else {
     loadRangeStats()
@@ -996,11 +1082,19 @@ onShow(() => {
   gap: 24rpx;
 }
 
-/* ===== 粒度切换行（月 / 年 / 自定义） ===== */
+/* ===== 粒度切换行（月 / 年 + 自定义 + 状态筛选） ===== */
 .record-page__tabs {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+/* 左对齐簇：月/年切换组 + 独立自定义按钮 */
+.record-page__tabs-left {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  min-width: 0;
 }
 
 .record-page__tabs-group {
@@ -1013,7 +1107,7 @@ onShow(() => {
 }
 
 .record-page__tab {
-  padding: 14rpx 48rpx;
+  padding: 14rpx 40rpx;
   border-radius: 9999px;
   display: flex;
   align-items: center;
@@ -1060,6 +1154,106 @@ onShow(() => {
 .record-page__custom-text--active {
   color: var(--color-brand-darker);
   font-weight: 600;
+}
+
+/* ===== 计划状态筛选（右对齐按钮 + 下拉菜单） ===== */
+.record-page__filter {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.record-page__filter-btn {
+  padding: 14rpx 16rpx;
+  border-radius: 9999px;
+  background: var(--color-card-bg);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+}
+
+.record-page__filter-btn--active {
+  background: var(--color-brand-bg);
+}
+
+.record-page__filter-text {
+  color: var(--color-text-secondary);
+  font-size: 26rpx;
+  line-height: 40rpx;
+  font-weight: 500;
+}
+
+.record-page__filter-text--active {
+  color: var(--color-brand-darker);
+  font-weight: 600;
+}
+
+.record-page__filter-caret {
+  width: 0;
+  height: 0;
+  border-left: 8rpx solid transparent;
+  border-right: 8rpx solid transparent;
+  border-top: 10rpx solid var(--color-text-secondary);
+}
+
+.record-page__filter-caret--active {
+  border-top-color: var(--color-brand-darker);
+}
+
+/* 透明全屏遮罩：点击任意空白处收起菜单（层级高于底部导航栏） */
+.record-page__filter-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: transparent;
+  z-index: 200;
+}
+
+.record-page__filter-menu {
+  position: absolute;
+  top: calc(100% + 8rpx);
+  right: 0;
+  z-index: 201;
+  min-width: 200rpx;
+  padding: 8rpx;
+  box-sizing: border-box;
+  border-radius: 16rpx;
+  background: var(--color-card-bg);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+}
+
+.record-page__filter-option {
+  padding: 16rpx 24rpx;
+  border-radius: 12rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.record-page__filter-option-text {
+  color: var(--color-text-secondary);
+  font-size: 26rpx;
+  line-height: 36rpx;
+  font-weight: 400;
+}
+
+.record-page__filter-option-text--selected {
+  color: var(--color-brand-darker);
+  font-weight: 600;
+}
+
+.record-page__filter-option-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 9999px;
+  background: var(--color-brand);
+  flex-shrink: 0;
 }
 
 /* ===== 年 / 自定义粒度：区间选择条 ===== */
@@ -1769,16 +1963,47 @@ onShow(() => {
   .record-page__tabs-group {
     padding: 3px;
   }
+  .record-page__tabs-left {
+    gap: 8px;
+  }
   .record-page__tab {
-    padding: 7px 24px;
+    padding: 7px 20px;
   }
   .record-page__tab-text,
-  .record-page__custom-text {
+  .record-page__custom-text,
+  .record-page__filter-text {
     font-size: 14px;
     line-height: 20px;
   }
   .record-page__custom-btn {
     padding: 7px 18px;
+  }
+  .record-page__filter-btn {
+    padding: 7px 12px;
+    gap: 4px;
+  }
+  .record-page__filter-caret {
+    border-left-width: 4px;
+    border-right-width: 4px;
+    border-top-width: 5px;
+  }
+  .record-page__filter-menu {
+    min-width: 100px;
+    padding: 4px;
+    border-radius: 8px;
+  }
+  .record-page__filter-option {
+    padding: 8px 12px;
+    border-radius: 6px;
+    gap: 8px;
+  }
+  .record-page__filter-option-text {
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .record-page__filter-option-dot {
+    width: 6px;
+    height: 6px;
   }
   .record-page__period {
     min-height: 36px;

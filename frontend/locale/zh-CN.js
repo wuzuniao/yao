@@ -345,6 +345,7 @@ export default {
     tabMonth: '月',
     tabYear: '年',
     tabCustom: '自定义',
+    filterAll: '全部',
     overviewTitle: '打卡总览',
     planCountLabel: '打卡计划',
     checkinCountLabel: '打卡次数',

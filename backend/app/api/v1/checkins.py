@@ -97,6 +97,9 @@ async def list_today_checkins_by_plan(
 async def list_month_checkins(
     year: int = Query(..., ge=2000, le=9999, description="年份，2000-9999"),
     month: int = Query(..., ge=1, le=12, description="月份，1-12"),
+    plan_status: int | None = Query(
+        None, ge=0, le=2, description="计划状态筛选：1-进行中 2-暂停 0-已结束，缺省为全部"
+    ),
     user_id: int = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
@@ -104,9 +107,10 @@ async def list_month_checkins(
     查询当前登录用户某月有打卡记录的日期列表（user_id 来自 JWT）
     - 用于日历小绿点标识
     - 返回 checked_days：当月有打卡记录的日期（day of month）列表
+    - plan_status 非空时仅返回该状态计划产生的打卡日期
     """
     service = CheckinService(db)
-    checked_days = await service.list_by_month(user_id, year, month)
+    checked_days = await service.list_by_month(user_id, year, month, plan_status)
     return {
         "code": 0,
         "msg": "success",
@@ -120,6 +124,9 @@ async def list_month_checkins(
 async def get_range_stats(
     start: str = Query(..., description="开始日期，格式 YYYY-MM-DD"),
     end: str = Query(..., description="结束日期，格式 YYYY-MM-DD"),
+    plan_status: int | None = Query(
+        None, ge=0, le=2, description="计划状态筛选：1-进行中 2-暂停 0-已结束，缺省为全部"
+    ),
     user_id: int = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
@@ -128,6 +135,7 @@ async def get_range_stats(
     - 用于记录页「年 / 自定义」粒度的总览卡片与打卡时间趋势折线图
     - 返回区间内有打卡记录的计划数、总打卡次数、逐计划打卡次数，
       以及按提醒时间点拆分的每日首次打卡时刻（前端每个时间点渲染一条折线）
+    - plan_status 非空时仅统计该状态的计划
     """
     try:
         start_date = datetime.strptime(start, "%Y-%m-%d").date()
@@ -137,7 +145,7 @@ async def get_range_stats(
     if end_date < start_date:
         raise HTTPException(status_code=400, detail="结束日期不能早于开始日期")
     service = CheckinService(db)
-    data = await service.list_range_stats(user_id, start_date, end_date)
+    data = await service.list_range_stats(user_id, start_date, end_date, plan_status)
     return {
         "code": 0,
         "msg": "success",
@@ -148,12 +156,15 @@ async def get_range_stats(
 @router.get("/day", dependencies=[Depends(limit_authenticated)])
 async def list_day_checkins(
     date: str = Query(..., description="日期，格式 YYYY-MM-DD，如 2026-06-15"),
+    plan_status: int | None = Query(
+        None, ge=0, le=2, description="计划状态筛选：1-进行中 2-暂停 0-已结束，缺省为全部"
+    ),
     user_id: int = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
     """
     查询当前登录用户某天的打卡详情（user_id 来自 JWT，含计划提醒时间）
-    - 返回当天所有进行中计划的提醒时间及打卡状态
+    - 返回当天所有有效计划（不限状态，可按 plan_status 过滤）的提醒时间及打卡状态
     - 已打卡：checked=true + actual_time
     - 未打卡：checked=false，actual_time=null
     """
@@ -162,7 +173,7 @@ async def list_day_checkins(
         day_date = datetime.strptime(date, "%Y-%m-%d").date()
     except ValueError:
         raise HTTPException(status_code=400, detail="日期格式不正确，应为 YYYY-MM-DD")
-    detail = await service.list_day_detail(user_id, day_date)
+    detail = await service.list_day_detail(user_id, day_date, plan_status)
     return {
         "code": 0,
         "msg": "success",
