@@ -167,15 +167,15 @@ const highlightRect = computed(() => {
   }
 })
 
-// rpx 转 px（以 750rpx = 设备宽为基准）
+// rpx 转 px（以 750rpx = 设备宽为基准；App 端宽屏另按 375px 设计稿基准锁定）
 function rpxToPx(rpx) {
-  // #ifdef APP-HARMONY
-  // 鸿蒙端宽屏根字号已锁定为 375px 设计稿基准（见 App.vue），此处同步换算，
-  // 避免引导高亮圆角等尺寸随屏宽放大
+  // #ifdef APP-PLUS || APP-HARMONY
+  // App 端宽屏根字号已锁定为 375px 设计稿基准（见 App.vue 与 pages.json 的
+  // rpxCalcMaxDeviceWidth），此处同步换算，避免引导高亮圆角等尺寸随屏宽放大
   const baseWidth = screenWidth.value > 480 ? 375 : screenWidth.value
   return (rpx * baseWidth) / 750
   // #endif
-  // #ifndef APP-HARMONY
+  // #ifndef APP-PLUS || APP-HARMONY
   return (rpx * screenWidth.value) / 750
   // #endif
 }

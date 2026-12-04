@@ -23,12 +23,14 @@
 	}
 	// #endif
 
-	// #ifdef APP-ANDROID
+	// #ifdef APP-PLUS
 	// Android 端折叠屏方向适配（与鸿蒙端效果对齐）：
 	// 三折叠展开窗口约 1107×776vp（短边 ≥700 且长边 ≥1000）；双折叠 712×776、
 	// 单屏 350×776 均不满足。仅对手机形态生效，避免平板/2in1 被强制横屏。
 	// 三屏用 plus.screen.lockOrientation('landscape') 转为横屏；
 	// 单屏/双屏 unlockOrientation() 恢复系统自动方向。
+	// 注意：经典 uni-app 的 App 构建不识别 APP-ANDROID（那是 uni-app x 的宏），
+	// 只能用 APP-PLUS，并在运行时用 platform 判断隔离 iOS。
 	let lastAndroidOrientationMode = ''
 	function isAndroidTriFold(windowWidth, windowHeight) {
 		try {
@@ -44,6 +46,12 @@
 		return shortSide >= 700 && longSide >= 1000
 	}
 	function syncAndroidFoldOrientation(windowWidth, windowHeight) {
+		// APP-PLUS 构建同时覆盖 Android 与 iOS，折叠屏方向锁定仅在 Android 执行
+		try {
+			if (uni.getSystemInfoSync().platform !== 'android') return
+		} catch (e) {
+			return
+		}
 		const isTriFold = isAndroidTriFold(windowWidth, windowHeight)
 		const mode = isTriFold ? 'landscape' : 'auto'
 		if (mode === lastAndroidOrientationMode) return
@@ -60,7 +68,7 @@
 	}
 	// #endif
 
-	// #ifdef APP-HARMONY || APP-ANDROID
+	// #ifdef APP-HARMONY || APP-PLUS
 	function syncCurrentWindowOrientation() {
 		try {
 			const windowInfo = typeof uni.getWindowInfo === 'function'
@@ -69,7 +77,7 @@
 			// #ifdef APP-HARMONY
 			syncHarmonyFoldOrientation(windowInfo.windowWidth, windowInfo.windowHeight)
 			// #endif
-			// #ifdef APP-ANDROID
+			// #ifdef APP-PLUS
 			syncAndroidFoldOrientation(windowInfo.windowWidth, windowInfo.windowHeight)
 			// #endif
 		} catch (e) {
@@ -80,7 +88,7 @@
 		// #ifdef APP-HARMONY
 		syncHarmonyFoldOrientation(windowWidth, windowHeight)
 		// #endif
-		// #ifdef APP-ANDROID
+		// #ifdef APP-PLUS
 		syncAndroidFoldOrientation(windowWidth, windowHeight)
 		// #endif
 	}
@@ -108,7 +116,7 @@
 			}
 			// #endif
 
-			// #ifdef APP-HARMONY || APP-ANDROID
+			// #ifdef APP-HARMONY || APP-PLUS
 			// 启动时按当前折叠形态校正方向，并监听折叠展开/合拢的窗口尺寸变化
 			syncCurrentWindowOrientation()
 			uni.onWindowResize((res) => {
@@ -117,7 +125,7 @@
 			// #endif
 		},
 		onShow: function() {
-			// #ifdef APP-HARMONY || APP-ANDROID
+			// #ifdef APP-HARMONY || APP-PLUS
 			// 首次进入/回前台时窗口已就绪，重新校正折叠形态对应方向
 			syncCurrentWindowOrientation()
 			// #endif
@@ -168,8 +176,10 @@
 	background-color: var(--page-bg-color);
 }
 
-/* #ifdef APP-ANDROID || APP-HARMONY */
-/* Android / 鸿蒙 App 端折叠屏、平板宽屏适配（H5 / 微信小程序保持原状）
+/* #ifdef APP-PLUS || APP-HARMONY */
+/* App 端（Android / iOS / 鸿蒙）折叠屏、平板宽屏适配（H5 / 微信小程序保持原状）
+ * 注意：经典 uni-app 的 App 构建不识别 APP-ANDROID（那是 uni-app x 的宏），
+ * 必须用 APP-PLUS，该产物由 Android 与 iOS 共用。
  * 1) 根字号锁定：App 端 rpx 默认随屏宽等比换算（折叠屏展开约 700+vp 时元素放大约 2 倍）。
  *    宽屏下固定为 375px 设计稿基准：375 / 23.4375 = 16px，字号与控件不再放大；
  *    Android 另有 pages.json 的 rpxCalcMaxDeviceWidth 兜底运行时换算。

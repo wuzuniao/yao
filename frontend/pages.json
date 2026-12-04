@@ -131,9 +131,10 @@
     "navigationBarTitleText": "无足鸟按时吃药打卡 - 通用打卡计划与按时提醒工具",
     "navigationBarBackgroundColor": "#F8F8F8",
     "backgroundColor": "#e8ebe6"
-    // #ifdef APP-ANDROID || APP-HARMONY
-    // Android / 鸿蒙 App 端 rpx 宽屏基准锁定：设备宽超过 480px（折叠屏展开/三屏、平板）时
+    // #ifdef APP-PLUS || APP-HARMONY
+    // App 端（Android / iOS / 鸿蒙）rpx 宽屏基准锁定：设备宽超过 480px（折叠屏展开/三屏、平板）时
     // 按 375px 基准换算，避免 rpx 随屏宽等比放大；与 App.vue 的宽屏样式保持一致。
+    // 经典 uni-app 的 App 构建不识别 APP-ANDROID（uni-app x 专用宏），必须用 APP-PLUS。
     // H5 / 微信小程序保持原有行为，不注入该字段。
     ,"rpxCalcMaxDeviceWidth": 480
     // #endif
