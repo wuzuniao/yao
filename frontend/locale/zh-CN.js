@@ -480,9 +480,9 @@ export default {
     needLogin: '请先登录',
     saveFailed: '保存失败',
     updateFailed: '更新失败',
-    pillLongTerm: '长期',
     pillEveryDays: '每{n}天',
-    pillDates: '指定日期{n}天'
+    pillDates: '指定日期{n}天',
+    pillNextDate: '下次 {date}'
   },
 
   // ===== 登录/注册/找回密码页 =====

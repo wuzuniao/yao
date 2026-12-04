@@ -61,8 +61,16 @@
               </view>
               <view
                 class="plan-page__card-pills"
-                v-if="(plan.notification_times && plan.notification_times.length > 0) || (planExtraPills[plan.id] && planExtraPills[plan.id].length > 0)"
+                v-if="(planNextDatePills[plan.id] && planNextDatePills[plan.id].length > 0) || (plan.notification_times && plan.notification_times.length > 0) || (planExtraPills[plan.id] && planExtraPills[plan.id].length > 0)"
               >
+                <!-- 下一次打卡日期（按打卡间隔/指定日期时展示真实日期，置于提醒时间之前） -->
+                <view
+                  v-for="(p, i) in planNextDatePills[plan.id] || []"
+                  :key="'n' + i"
+                  class="plan-page__pill"
+                >
+                  {{ p }}
+                </view>
                 <view
                   v-for="t in plan.notification_times"
                   :key="t.id"
@@ -114,7 +122,8 @@
  *  - 通知方式：从 notification_channels 表查询当前用户已配置的通知渠道（站内信默认勾选逻辑在 PlanForm 内）
  *  - 保存计划：调用后端 API 写入 checkin_plans + plan_notification_times + plan_notification_channels
  *    （指定日期频率额外写入 plan_repeat_dates）
- *  - 卡片标签联动：提醒时间 pills + 重复规则/结束方式标签（非默认配置时显示）
+ *  - 卡片标签联动：下一次打卡日期（按打卡间隔/指定日期时展示在提醒时间之前）
+ *    + 提醒时间 pills + 重复规则标签（非默认配置时显示；不展示「长期」）
  */
 import { ref, onMounted, computed } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
@@ -183,7 +192,36 @@ const planDisplayStatus = computed(() => {
   return map
 })
 
-// 计划卡片的附加标签（重复规则/结束方式联动展示；默认配置不显示，避免视觉噪音）
+// 今日日期字符串（YYYY-MM-DD），用于计算下一次打卡日期
+function todayDateStr() {
+  const d = new Date()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${m}-${day}`
+}
+
+// 计划卡片的「下一次打卡日期」标签（按打卡间隔/指定日期时置于提醒时间之前）
+// - repeat_type=2：服务端维护 next_remind_date；到期未打卡每天提醒，故展示日期不早于今天
+// - repeat_type=1：取指定日期清单中不早于今天的最近一日（无未来日期则不显示）
+const planNextDatePills = computed(() => {
+  void languageStore.current // 建立语言依赖，切换语言时即时更新
+  const map = {}
+  const today = todayDateStr()
+  for (const plan of plans.value) {
+    const repeatType = plan.repeat_type ?? 0
+    let nextDate = null
+    if (repeatType === 2 && plan.next_remind_date) {
+      nextDate = plan.next_remind_date >= today ? plan.next_remind_date : today
+    } else if (repeatType === 1) {
+      const dates = Array.isArray(plan.repeat_dates) ? plan.repeat_dates : []
+      nextDate = dates.find(d => d >= today) || null
+    }
+    map[plan.id] = nextDate ? [t('plan.pillNextDate', { date: nextDate })] : []
+  }
+  return map
+})
+
+// 计划卡片的附加标签（重复规则联动展示；默认配置不显示，避免视觉噪音）
 const planExtraPills = computed(() => {
   void languageStore.current // 建立语言依赖，切换语言时即时更新
   const map = {}
@@ -198,10 +236,6 @@ const planExtraPills = computed(() => {
       }
     } else if (repeatType === 2 && plan.repeat_interval_days) {
       pills.push(t('plan.pillEveryDays', { n: plan.repeat_interval_days }))
-    }
-    const endMode = plan.end_mode ?? 0
-    if (endMode === 2) {
-      pills.push(t('plan.pillLongTerm'))
     }
     map[plan.id] = pills
   }

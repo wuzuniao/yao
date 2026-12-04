@@ -478,9 +478,9 @@ export default {
     needLogin: 'Please sign in first',
     saveFailed: 'Save failed',
     updateFailed: 'Update failed',
-    pillLongTerm: 'Ongoing',
     pillEveryDays: 'Every {n} days',
-    pillDates: 'Dates × {n}'
+    pillDates: 'Dates × {n}',
+    pillNextDate: 'Next {date}'
   },
 
   // ===== Sign-in / sign-up / reset password =====
