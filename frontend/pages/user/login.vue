@@ -712,7 +712,7 @@ function goRegister() {
   color: var(--color-text-primary);
   font-size: 64rpx;
   line-height: 72rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
   text-align: center;
 }
 
@@ -913,7 +913,7 @@ function goRegister() {
   color: var(--color-text-primary);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
 }
 
 /* ===== 底部注册链接（位于普通登录卡片外，但随普通登录卡片一起出现） ===== */
@@ -934,7 +934,7 @@ function goRegister() {
   color: var(--color-brand);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
 }
 
 /* ===== 登录方式切换引导（放大突出，引导用户切换登录方式） ===== */
@@ -947,7 +947,7 @@ function goRegister() {
   color: var(--color-brand);
   font-size: 36rpx;
   line-height: 52rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 /* ===== 微信一键登录区（置于上方，首卡片顶部留白避开 BackButton） ===== */

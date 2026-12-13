@@ -437,7 +437,7 @@ async function handleUpdateSubmit(planId, payload) {
   color: var(--color-brand);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
 }
 
 /* ===== 新建计划表单（外壳卡片，字段内容由 PlanForm 组件渲染） ===== */
@@ -538,7 +538,7 @@ async function handleUpdateSubmit(planId, payload) {
   color: var(--color-text-primary);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
   /* 动态截断：占满可用宽度后省略号截断 */
   overflow: hidden;
   text-overflow: ellipsis;

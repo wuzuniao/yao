@@ -472,7 +472,7 @@ onReachBottom(() => {
 .messages-page__tab--active {
   background: var(--color-brand);
   color: var(--color-text-inverse);
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 /* 公告卡片发布时间（内容下方次要信息，同提醒卡片时间弱化色） */
@@ -527,7 +527,7 @@ onReachBottom(() => {
   color: var(--color-text-primary);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .messages-page__card-text {

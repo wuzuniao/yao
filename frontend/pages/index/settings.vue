@@ -900,7 +900,7 @@ function goAgreement() {
   color: var(--color-text-primary);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
 }
 
 /* 计划状态徽章：与首页打卡状态图标同款（胶囊 + 圆点 + 反白文字），颜色随状态切换 */

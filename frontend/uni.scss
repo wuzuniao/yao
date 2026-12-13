@@ -51,3 +51,15 @@ $uni-opacity-disabled: 0.3;
 $uni-font-size-title:20px;
 $uni-font-size-subtitle:26px;
 $uni-font-size-paragraph:15px;
+
+/* ── 字重 ──
+ * $font-weight-strong 分端取值：H5 保持设计稿的 600；
+ * 原生端（App / 微信小程序）系统字体通常只提供 400/700 两档，数值 500/600
+ * 会被回退为常规体（真机实测选中态不生效），只有 bold(700) 能可靠触发加粗。
+ * 样式侧加粗一律引用本变量，禁止再散写数值 600。 */
+/* #ifdef H5 */
+$font-weight-strong: 600;
+/* #endif */
+/* #ifndef H5 */
+$font-weight-strong: bold;
+/* #endif */

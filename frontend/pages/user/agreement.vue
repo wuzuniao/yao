@@ -200,7 +200,7 @@ useShare({ title: t('share.agreement') })
   color: var(--color-text-primary);
   font-size: 64rpx;
   line-height: 72rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .privacy-page__intro {
@@ -235,7 +235,7 @@ useShare({ title: t('share.agreement') })
   color: var(--color-text-primary);
   font-size: 48rpx;
   line-height: 64rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
   padding-bottom: 24rpx;
   white-space: pre-line;
 }
@@ -255,14 +255,14 @@ useShare({ title: t('share.agreement') })
 
 .privacy-page__em {
   color: var(--color-text-primary);
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .privacy-page__sub-title {
   color: var(--color-text-primary);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
   padding-bottom: 16rpx;
 }
 

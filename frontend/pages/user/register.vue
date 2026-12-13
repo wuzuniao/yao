@@ -522,7 +522,7 @@ function goLogin() {
   color: var(--color-text-primary);
   font-size: 64rpx;
   line-height: 72rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
   text-align: center;
 }
 
@@ -753,7 +753,7 @@ function goLogin() {
   color: var(--color-text-primary);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
 }
 
 /* ===== 底部登录链接 ===== */
@@ -774,7 +774,7 @@ function goLogin() {
   color: var(--color-brand);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
 }
 
 /* ===== 平板/折叠屏断点（≥768px）=====

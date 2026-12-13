@@ -1125,7 +1125,7 @@ onShow(() => {
 
 .record-page__tab-text--active {
   color: var(--color-brand-darker);
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .record-page__custom-btn {
@@ -1151,7 +1151,7 @@ onShow(() => {
 
 .record-page__custom-text--active {
   color: var(--color-brand-darker);
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 /* ===== 计划状态筛选（右对齐按钮 + 下拉菜单） ===== */
@@ -1184,7 +1184,7 @@ onShow(() => {
 
 .record-page__filter-text--active {
   color: var(--color-brand-darker);
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .record-page__filter-caret {
@@ -1243,7 +1243,7 @@ onShow(() => {
 
 .record-page__filter-option-text--selected {
   color: var(--color-brand-darker);
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .record-page__filter-option-dot {
@@ -1303,7 +1303,7 @@ onShow(() => {
   color: var(--color-text-primary);
   font-size: 44rpx;
   line-height: 64rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .record-page__period-range {
@@ -1320,7 +1320,7 @@ onShow(() => {
   color: var(--color-text-primary);
   font-size: 30rpx;
   line-height: 44rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 /* ===== 区间报表卡片（总览 / 趋势共用外观） ===== */
@@ -1348,7 +1348,7 @@ onShow(() => {
   color: var(--color-text-primary);
   font-size: 34rpx;
   line-height: 48rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .record-page__card-note {
@@ -1409,7 +1409,7 @@ onShow(() => {
   color: var(--color-text-primary);
   font-size: 56rpx;
   line-height: 72rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .record-page__overview-label {
@@ -1609,7 +1609,7 @@ onShow(() => {
   color: var(--color-text-primary);
   font-size: 34rpx;
   line-height: 48rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .record-page__range-row {
@@ -1665,12 +1665,12 @@ onShow(() => {
   color: var(--color-text-primary);
   font-size: 30rpx;
   line-height: 44rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
 }
 
 .record-page__range-btn-text--ok {
   color: var(--color-text-inverse);
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .record-page__calendar {
@@ -1802,7 +1802,7 @@ onShow(() => {
   color: var(--color-text-primary);
   font-size: 36rpx;
   line-height: 48rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .record-page__list-items {
@@ -1896,7 +1896,7 @@ onShow(() => {
   color: var(--color-text-primary);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
   /* 动态截断：占满可用宽度后省略号截断 */
   overflow: hidden;
   text-overflow: ellipsis;

@@ -127,7 +127,7 @@ function goLogin() {
   color: var(--color-text-primary);
   font-size: 36rpx;
   line-height: 52rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .delete-account-page__item-text {
@@ -149,7 +149,7 @@ function goLogin() {
   color: var(--color-text-primary);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .delete-account-page__sub-text {
@@ -179,7 +179,7 @@ function goLogin() {
   color: var(--color-text-inverse);
   font-size: 28rpx;
   line-height: 40rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
 }
 
 /* ===== 平板/折叠屏断点（≥768px）===== */

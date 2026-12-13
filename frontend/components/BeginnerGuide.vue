@@ -470,7 +470,7 @@ function handleSkip() {
   color: var(--color-brand);
   font-size: 24rpx;
   line-height: 36rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .beginner-guide__skip {
@@ -485,7 +485,7 @@ function handleSkip() {
   color: var(--color-text-primary);
   font-size: 36rpx;
   line-height: 50rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .beginner-guide__card-desc {

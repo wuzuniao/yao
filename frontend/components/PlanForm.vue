@@ -677,7 +677,7 @@ function handleSubmit() {
   color: var(--color-text-primary);
   font-size: 36rpx;
   line-height: 48rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
   padding-bottom: 16rpx;
   text-align: center;
 }
@@ -698,7 +698,7 @@ function handleSubmit() {
   color: var(--color-text-secondary);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 /* 标题行：主标题 + 不加粗的括号说明（如优先级「（数字越小越优先）」） */
@@ -821,7 +821,7 @@ function handleSubmit() {
 
 .plan-form__opt--active .plan-form__opt-text {
   color: var(--color-brand-dark);
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 /* 紧凑按钮：间隔档位/提醒次数/时长快捷/日期清单等快捷 chips */
@@ -854,14 +854,14 @@ function handleSubmit() {
   color: var(--color-text-inverse);
   font-size: 32rpx;
   line-height: 36rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
 }
 
 .plan-form__add-btn-text {
   color: var(--color-text-inverse);
   font-size: 26rpx;
   line-height: 36rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
 }
 
 /* ===== 日期选择（起始/结束日期） ===== */
@@ -1099,7 +1099,7 @@ function handleSubmit() {
   color: var(--color-text-inverse);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
 }
 
 /* ===== 平板/折叠屏断点（≥768px）=====

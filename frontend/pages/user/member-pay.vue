@@ -218,7 +218,7 @@ function goBack() {
   color: var(--color-pay-accent);
   font-size: 40rpx;
   line-height: 64rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
   padding-bottom: 8rpx;
 }
 

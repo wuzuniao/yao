@@ -154,7 +154,7 @@ function handleClick(type) {
 
 .bottom-nav__text--active {
   color: var(--color-brand-darker);
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 /* ===== 平板/折叠屏断点（≥768px）=====

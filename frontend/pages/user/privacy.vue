@@ -755,7 +755,7 @@ useShare({ title: t('share.privacy') })
   color: var(--color-text-primary);
   font-size: 64rpx;
   line-height: 72rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 /* ===== 前言（对应设计稿前言段落，参考 PageHeader desc 样式）===== */
@@ -793,7 +793,7 @@ useShare({ title: t('share.privacy') })
   color: var(--color-text-primary);
   font-size: 48rpx;
   line-height: 64rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
   padding-bottom: 24rpx;
   white-space: pre-line;
 }
@@ -816,7 +816,7 @@ useShare({ title: t('share.privacy') })
  * 说明：微信小程序不支持 HTML 加粗标签，跨端统一用嵌套 text 元素 + 加粗类实现 */
 .privacy-page__em {
   color: var(--color-text-primary);
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 /* 子标题（对应 Heading 4，16px/24px var(--color-text-primary)，padding-bottom 8px） */
@@ -824,7 +824,7 @@ useShare({ title: t('share.privacy') })
   color: var(--color-text-primary);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
   padding-bottom: 16rpx;
 }
 
@@ -929,7 +929,7 @@ useShare({ title: t('share.privacy') })
 /* 表头单元格文字颜色 var(--color-text-primary) */
 .privacy-page__table-row--header .privacy-page__table-cell {
   color: var(--color-text-primary);
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 /* ===== 平板/折叠屏断点（≥768px）=====

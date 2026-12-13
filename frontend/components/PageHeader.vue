@@ -60,7 +60,7 @@ defineProps({
   color: var(--color-text-primary);
   font-size: 64rpx;
   line-height: 72rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .page-header__desc {

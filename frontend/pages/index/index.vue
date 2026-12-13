@@ -1079,7 +1079,7 @@ onUnmounted(() => {
   color: var(--color-text-primary);
   font-size: 56rpx;
   line-height: 80rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
   text-align: center;
   margin-bottom: 28rpx;
 }
@@ -1116,7 +1116,7 @@ onUnmounted(() => {
      定位不可靠（词会堆叠在容器左上角或不可见）；显式声明 block 使其成为块级绝对定位元素，
      各端行为一致 */
   display: block;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
   line-height: 1.2;
   white-space: nowrap;
   opacity: 0.38;
@@ -1153,7 +1153,7 @@ onUnmounted(() => {
   color: var(--color-text-primary);
   font-size: 56rpx;
   line-height: 80rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
   text-align: center;
   flex-shrink: 0;
 }
@@ -1175,7 +1175,7 @@ onUnmounted(() => {
   color: var(--color-text-primary);
   font-size: 36rpx;
   line-height: 52rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
   margin-bottom: 12rpx;
 }
 
@@ -1211,22 +1211,22 @@ onUnmounted(() => {
 
 .index-page__intro-em {
   color: var(--color-brand);
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .index-page__intro-strong {
   color: var(--color-text-primary);
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .index-page__intro-warning {
   color: var(--color-danger);
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .index-page__intro-label {
   color: var(--color-text-primary);
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .index-page__intro-action {
@@ -1245,7 +1245,7 @@ onUnmounted(() => {
   color: var(--color-text-primary);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
 }
 
 /* ===== 已登录空状态：新手引导卡片（样式参考未登录介绍卡片） ===== */
@@ -1262,7 +1262,7 @@ onUnmounted(() => {
   color: var(--color-text-primary);
   font-size: 56rpx;
   line-height: 80rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
   text-align: center;
   flex-shrink: 0;
 }
@@ -1297,7 +1297,7 @@ onUnmounted(() => {
 
 .index-page__guide-em {
   color: var(--color-brand);
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .index-page__guide-arrow {
@@ -1307,7 +1307,7 @@ onUnmounted(() => {
 
 .index-page__guide-link {
   color: var(--color-brand);
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .index-page__guide-action {
@@ -1326,7 +1326,7 @@ onUnmounted(() => {
   color: var(--color-text-primary);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
   text-align: center;
 }
 
@@ -1364,7 +1364,7 @@ onUnmounted(() => {
   color: var(--color-text-primary);
   font-size: 48rpx;
   line-height: 64rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
   /* 第一行标题：占满徽章之外的剩余宽度，单行显示，超出省略（正常情况由逐字测量保证恰好放下） */
   order: 1;
   flex: 1;
@@ -1383,7 +1383,7 @@ onUnmounted(() => {
   color: var(--color-text-primary);
   font-size: 48rpx;
   line-height: 64rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
   /* 第二行剩余标题：占据徽章左侧空间，放不下时省略号截断 */
   order: 2;
   flex: 1;
@@ -1406,7 +1406,7 @@ onUnmounted(() => {
 .index-page__title-measure-char {
   font-size: 48rpx;
   line-height: 64rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .index-page__primary-desc {
@@ -1514,7 +1514,7 @@ onUnmounted(() => {
   color: var(--color-text-primary);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
   /* 单行截断：占满可用宽度后省略号截断，使用 line-clamp 方案兼容备注含换行符的场景 */
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -1552,7 +1552,7 @@ onUnmounted(() => {
   color: var(--color-text-secondary);
   font-size: 40rpx;
   line-height: 48rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
   letter-spacing: 4rpx;
 }
 
@@ -1586,7 +1586,7 @@ onUnmounted(() => {
   color: var(--color-text-primary);
   font-size: 36rpx;
   line-height: 48rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
   padding-bottom: 16rpx;
   /* 1px 物理边框保留 */
   border-bottom: 1px solid var(--color-border);
@@ -1623,7 +1623,7 @@ onUnmounted(() => {
 .index-page__task-item-check {
   color: var(--color-brand);
   font-size: 32rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 /* ===== 立即打卡按钮 ===== */
@@ -1680,7 +1680,7 @@ onUnmounted(() => {
   color: var(--color-text-inverse);
   font-size: 36rpx;
   line-height: 48rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
 }
 
 /* 长按重置倒计时数字，占满按钮并垂直居中 */
@@ -1688,7 +1688,7 @@ onUnmounted(() => {
   color: var(--color-text-inverse);
   font-size: 144rpx;
   line-height: 384rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 /* 无图标态文字垂直居中（disabled/waiting 无图标时 margin-top 调整为 (384-48)/2 = 168rpx） */

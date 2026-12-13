@@ -1247,7 +1247,7 @@ async function handleUpdateWechat() {
   color: var(--color-text-primary);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
 }
 
 .notification-page__card-subtitle {
@@ -1293,7 +1293,7 @@ async function handleUpdateWechat() {
   align-items: center;
   color: var(--color-text-inverse);
   font-size: 40rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .notification-page__card-badge--wechat {
@@ -1329,7 +1329,7 @@ async function handleUpdateWechat() {
 .notification-page__card-reauth-text {
   color: var(--color-text-inverse);
   font-size: 26rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
 }
 
 /* ===== 邮件配置表单（点击邮件卡片展开） ===== */
@@ -1390,7 +1390,7 @@ async function handleUpdateWechat() {
   color: var(--color-brand);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
 }
 
 /* ===== 新建通知方式表单卡（样式参照 plan 页"新建计划"卡片，保持设计一致） ===== */
@@ -1424,7 +1424,7 @@ async function handleUpdateWechat() {
   color: var(--color-text-primary);
   font-size: 36rpx;
   line-height: 48rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
   padding-bottom: 16rpx;
   text-align: center;
 }
@@ -1493,7 +1493,7 @@ async function handleUpdateWechat() {
 
 .notification-page__opt--active .notification-page__opt-text {
   color: var(--color-brand-dark);
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 /* 微信订阅授权 / App 推送说明文字（字号与颜色均沿用改造前的默认正文样式 32rpx / 主文本色） */
@@ -1515,7 +1515,7 @@ async function handleUpdateWechat() {
   color: var(--color-text-secondary);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .notification-page__placeholder {
@@ -1633,7 +1633,7 @@ async function handleUpdateWechat() {
   color: var(--color-text-inverse);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
 }
 
 /* 提交/取消按钮并排行（邮件配置修改表单 & 微信启用状态修改表单复用） */
@@ -1665,7 +1665,7 @@ async function handleUpdateWechat() {
   color: var(--color-brand);
   font-size: 32rpx;
   line-height: 48rpx;
-  font-weight: 500;
+  font-weight: $font-weight-strong;
 }
 
 /* ===== 邮箱未绑定倒计时弹窗 ===== */
@@ -1698,7 +1698,7 @@ async function handleUpdateWechat() {
   color: var(--color-text-primary);
   font-size: 36rpx;
   line-height: 48rpx;
-  font-weight: 600;
+  font-weight: $font-weight-strong;
 }
 
 .notification-page__countdown-text {
