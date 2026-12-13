@@ -807,7 +807,7 @@ function handleSubmit() {
   align-items: center;
 }
 
-/* 选中态：品牌亮绿纯色填充 + 品牌深绿文字（green 主题即 #9fe870，随主题联动） */
+/* 选中态：品牌亮绿纯色填充 + 品牌深绿加粗文字（green 主题即 #9fe870，随主题联动） */
 .plan-form__opt--active {
   background: var(--color-brand-bg);
 }
@@ -821,7 +821,7 @@ function handleSubmit() {
 
 .plan-form__opt--active .plan-form__opt-text {
   color: var(--color-brand-dark);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 /* 紧凑按钮：间隔档位/提醒次数/时长快捷/日期清单等快捷 chips */

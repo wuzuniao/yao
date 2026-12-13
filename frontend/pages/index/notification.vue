@@ -1479,7 +1479,7 @@ async function handleUpdateWechat() {
   align-items: center;
 }
 
-/* 选中态：品牌亮绿纯色填充 + 品牌深绿文字（green 主题即 #9fe870，随主题联动） */
+/* 选中态：品牌亮绿纯色填充 + 品牌深绿加粗文字（green 主题即 #9fe870，随主题联动） */
 .notification-page__opt--active {
   background: var(--color-brand-bg);
 }
@@ -1493,7 +1493,7 @@ async function handleUpdateWechat() {
 
 .notification-page__opt--active .notification-page__opt-text {
   color: var(--color-brand-dark);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 /* 微信订阅授权 / App 推送说明文字（字号与颜色均沿用改造前的默认正文样式 32rpx / 主文本色） */

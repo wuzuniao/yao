@@ -61,7 +61,7 @@ page {
   --palette-brand-dark:      #2e6900;  /* 品牌深绿 */
   --palette-brand-darker:    #225100;  /* 品牌更深绿 */
   --palette-brand-light:     #9fe870;  /* 品牌浅绿 */
-  --palette-brand-lightest:  #e2f6d5;  /* 品牌极浅绿 */
+  --palette-brand-lightest:  #f0fbe8;  /* 品牌极浅绿：大面积浅色底（分段卡）——较 Wise primary-pale #e2f6d5 提亮，避免大色块抢主视觉 */
   --palette-brand-selected:  #e2f6d5;  /* 选中态背景 */
   --palette-brand-unread:    #f1f8e8;  /* 未读卡片背景 */
 
@@ -113,7 +113,7 @@ page,
   --color-brand-bg: var(--palette-brand-light);      /* 品牌浅绿：次级按钮、激活徽章背景 */
   --color-brand-dark: var(--palette-brand-dark);     /* 品牌深绿：徽标深色文字 */
   --color-brand-darker: var(--palette-brand-darker); /* 品牌更深绿：选中日文字 */
-  --color-brand-bg-light: var(--palette-brand-lightest); /* 品牌极浅绿：徽标浅色背景 */
+  --color-brand-bg-light: var(--palette-brand-lightest); /* 品牌极浅绿：徽标、分段卡等浅色底 */
   --color-success: var(--palette-success);           /* 成功绿：完成状态标识 */
   --color-wechat: var(--palette-wechat);             /* 微信品牌绿 */
   --color-danger: var(--palette-danger);             /* 危险红：退出登录、删除等 */

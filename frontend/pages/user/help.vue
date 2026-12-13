@@ -215,8 +215,7 @@ function openMemberPayUrl() {
 }
 
 .help-page__card-link {
-  color: var(--color-link);
-  text-decoration: underline;
+  color: var(--color-brand);
   /* URL 无空格断点，允许任意字符处折行，避免长链接溢出卡片 */
   word-break: break-all;
 }
