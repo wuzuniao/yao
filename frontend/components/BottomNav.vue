@@ -33,7 +33,7 @@
 import { useGuideTarget } from '../composables/useGuideTarget'
 
 // 图标为内联 SVG 矢量图（见样式区 mask-image），无位图资源；
-// 颜色由 --color-text-secondary / --color-brand 语义令牌驱动，随主题自动适配
+// 颜色由 --color-text-secondary / --color-brand-darker 语义令牌驱动，随主题自动适配
 
 useGuideTarget('home-tab', '.guide-target-home-tab')
 useGuideTarget('settings-tab', '.guide-target-settings-tab')
@@ -118,7 +118,7 @@ function handleClick(type) {
 }
 
 .bottom-nav__item--active .bottom-nav__icon {
-  background-color: var(--color-brand);
+  background-color: var(--color-brand-darker);
 }
 
 .bottom-nav__icon--home {
@@ -153,7 +153,8 @@ function handleClick(type) {
 }
 
 .bottom-nav__text--active {
-  color: var(--color-brand);
+  color: var(--color-brand-darker);
+  font-weight: 600;
 }
 
 /* ===== 平板/折叠屏断点（≥768px）=====
