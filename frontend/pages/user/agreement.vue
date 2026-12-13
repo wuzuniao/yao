@@ -352,4 +352,16 @@ useShare({ title: t('share.agreement') })
     line-height: 24px;
   }
 }
+
+/* ===== H5 端：子页无返回箭头，顶部留白收紧（其他端仍为返回按钮避让留白）===== */
+/* #ifdef H5 */
+.privacy-page__container {
+  padding-top: 64rpx;
+}
+@media screen and (min-width: 768px) {
+  .privacy-page__container {
+    padding-top: 32px;
+  }
+}
+/* #endif */
 </style>

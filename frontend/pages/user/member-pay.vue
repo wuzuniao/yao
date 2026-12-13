@@ -1,10 +1,12 @@
 <template>
   <view :data-theme="themeKey" class="pay-page">
+    <!-- #ifndef H5 -->
     <!-- 返回按钮：定位规则与 BackButton 组件一致；内联 SVG 矢量箭头（与 BackButton 同形），
          颜色取 --color-pay-accent 亮绿适配固定近黑背景（即原 fanhui_light.png 的色值） -->
     <view class="pay-page__back" :style="{ top: backTop }" @click="goBack">
       <view class="pay-page__back-icon"></view>
     </view>
+    <!-- #endif -->
 
     <!-- 主内容：标题区 / 权益卡 / 价格区（垂直居中于剩余空间） -->
     <view class="pay-page__main">
@@ -431,4 +433,16 @@ function goBack() {
     line-height: 16px;
   }
 }
+
+/* ===== H5 端：无返回箭头，顶部留白收紧（其他端仍保留返回按钮避让留白）===== */
+/* #ifdef H5 */
+.pay-page__main {
+  padding-top: 64rpx;
+}
+@media screen and (min-width: 768px) {
+  .pay-page__main {
+    padding-top: 32px;
+  }
+}
+/* #endif */
 </style>

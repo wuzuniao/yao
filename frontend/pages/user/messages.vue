@@ -626,4 +626,16 @@ onReachBottom(() => {
     font-size: 14px;
   }
 }
+
+/* ===== H5 端：子页无返回箭头，顶部留白收紧（其他端仍为返回按钮避让留白）===== */
+/* #ifdef H5 */
+.messages-page__canvas {
+  padding-top: 64rpx;
+}
+@media screen and (min-width: 768px) {
+  .messages-page__canvas {
+    padding-top: 32px;
+  }
+}
+/* #endif */
 </style>

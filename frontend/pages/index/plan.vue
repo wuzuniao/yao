@@ -679,4 +679,16 @@ async function handleUpdateSubmit(planId, payload) {
     border-radius: 0 0 12px 12px;
   }
 }
+
+/* ===== H5 端：子页无返回箭头，顶部留白收紧（其他端仍为返回按钮避让留白）===== */
+/* #ifdef H5 */
+.plan-page__main {
+  padding-top: 64rpx;
+}
+@media screen and (min-width: 768px) {
+  .plan-page__main {
+    padding-top: 32px;
+  }
+}
+/* #endif */
 </style>

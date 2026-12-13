@@ -1,7 +1,9 @@
 <template>
+  <!-- #ifndef H5 -->
   <view class="back-button" :style="positionStyle" @click="handleClick">
     <view class="back-button__icon"></view>
   </view>
+  <!-- #endif -->
 </template>
 
 <script setup>
@@ -14,6 +16,8 @@
  *
  * 适用范围：所有次级页面（非首页/记录/设置的一级页面）。
  *   一级页面（index/record/settings）继续使用 NoticeButton，不变更。
+ *   平台差异：H5 端不渲染返回箭头（浏览器自带返回），模板整体由 #ifndef H5 包裹；
+ *   其他端（微信小程序/App）保持原有实现。
  *
  * 位置规范：与 NoticeButton 完全一致，左上角绝对定位，避开状态栏。
  *
