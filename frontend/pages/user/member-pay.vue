@@ -62,33 +62,11 @@
  *    fanhui_light.png（#acf67c），定位规则（状态栏高度驱动）与 BackButton 组件保持一致
  */
 import { computed } from 'vue'
-import { onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import { useShare } from '../../composables/useShare'
 import { t } from '../../locale'
 import fanhuiLight from '../../assets/images/fanhui_light.png'
 
 useShare({ title: t('share.memberPay') })
-
-// 宽屏两侧留白背景：页面根受全局限宽只占居中区域，两侧分别由 H5 的 html
-// 与 App 的 .app-root 承载（默认 --page-bg-color 浅色，本页固定深色皮肤会露出白底）。
-// 故进入本页时给宿主内联设置深色底（引用 --color-pay-bg 令牌），离开时清除内联
-// 样式即可恢复宿主的主题背景，不影响其他页面。
-function setHostDark(active) {
-  const bg = active ? 'var(--color-pay-bg)' : ''
-  // #ifdef H5
-  document.documentElement.style.backgroundColor = bg
-  // #endif
-  // #ifdef APP-PLUS || APP-HARMONY
-  // 鸿蒙端为 ArkTS 原生渲染、无 document 全局对象，typeof 守卫防 ReferenceError；
-  // 拿不到宿主（如 App.vue 根 view 不在当前页面 DOM）时静默跳过
-  const appRoot = typeof document != 'undefined' ? document.querySelector('.app-root') : null
-  if (appRoot) appRoot.style.backgroundColor = bg
-  // #endif
-}
-
-onShow(() => setHostDark(true))
-onHide(() => setHostDark(false))
-onUnload(() => setHostDark(false))
 
 // 返回按钮 top：与 BackButton 组件一致的定位规则（状态栏高度 - 5px + 0.6vh）
 const backTop = computed(() => {
@@ -122,11 +100,32 @@ function goBack() {
  * 平板/折叠屏断点：≥768px 锁定关键尺寸为 px，避免 rpx 过度放大
  * ========================================================================== */
 .pay-page {
+  /* position+z-index 形成独立层叠上下文：使下方铺底伪元素盖住宿主的浅色主题背景
+     （H5 为 html、App/鸿蒙为 .app-root，页面逻辑层无 document 故不能用 JS 改宿主） */
+  position: relative;
+  z-index: 1;
   min-height: 100vh;
   box-sizing: border-box;
   background: var(--color-pay-bg);
   display: flex;
   flex-direction: column;
+}
+
+/* ===== 宽屏两侧留白铺底 =====
+ * 页面根受全局限宽（H5 body 480px / App 页面根 600px）只占居中区域，两侧留白由宿主
+ * （H5 html / App .app-root）以浅色 --page-bg-color 承载，本页固定深色皮肤会露出白底。
+ * 用固定定位伪元素铺满视口做同色铺底：纯 CSS 不依赖 DOM（App/鸿蒙逻辑层无 document），
+ * 随页面销毁自动消失，无需进入/离开时的设置与清理逻辑。 */
+.pay-page::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: -1; /* 层叠于页面内容之下、宿主背景之上（依托 .pay-page 的独立层叠上下文） */
+  background: var(--color-pay-bg);
+  pointer-events: none;
 }
 
 /* ===== 返回按钮 ===== */
