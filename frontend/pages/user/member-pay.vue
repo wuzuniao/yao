@@ -198,7 +198,6 @@ function goBack() {
   padding: 32rpx;
   border-radius: 24rpx;
   background: var(--color-pay-card);
-  box-shadow: inset 0 0 0 1px var(--color-pay-card-border);
   display: flex;
   flex-direction: column;
 }

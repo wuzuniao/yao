@@ -428,10 +428,6 @@ function goAgreement() {
      右上由斜切角覆盖保持直角 */
   border-radius: 48rpx 0 48rpx 48rpx;
   background: var(--color-card-bg);
-  /* 阴影收紧为紧贴边缘的微阴影（--shadow-card）：切角由页面背景色三角覆盖形成，
-     大范围扩散阴影（--shadow-popup）会沿矩形轮廓在右上切角处残留穿帮，
-     换用紧贴边框的 1px 级微影后切角旁阴影肉眼不可辨 */
-  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: row;
   justify-content: space-between;
@@ -465,18 +461,13 @@ function goAgreement() {
 
 /* ===== 用户资料卡片·管理员版式（Kinetic Asymmetric Cut，role>1） ===== */
 /* 外层卡：底色取页面背景色（两块层叠衔接处的月牙区不露纯白，与页面浑然一体），
-   左上/右下 48px 大圆角，overflow 裁出整体轮廓；
-   阴影用紧贴边缘的 1px 级微影（--shadow-card）：大扩散阴影（--shadow-elevated）会在
-   卡左右两侧的页面背景上残留约 4-6px 宽暗色带（尤其绿黑重叠高度的左右两端最显眼，
-   实测卡缘外 2px 处 rgb(223,226,221) vs 页面 rgb(232,235,230)），与 profile-card 切角
-   穿帮问题同源，换微影后卡外背景与页面浑然一体 */
+   左上/右下 48px 大圆角，overflow 裁出整体轮廓 */
 .settings-page__kinetic-card {
   position: relative;
   width: 100%;
   box-sizing: border-box;
   border-radius: 96rpx 0 96rpx 0;
   background: var(--page-bg-color);
-  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -638,7 +629,6 @@ function goAgreement() {
   box-sizing: border-box;
   border-radius: 24rpx;
   background: var(--color-card-bg-inverse);
-  box-shadow: var(--shadow-popup);
   display: flex;
   flex-direction: column;
   gap: 48rpx;
@@ -767,8 +757,7 @@ function goAgreement() {
   gap: 0;
 }
 
-/* 分组 1 两卡片贴合为整体：相邻边去圆角，仅保留外侧圆角，
-   中间分隔由两卡片各自的 inset 1px 描边在贴合处自然形成 */
+/* 分组 1 两卡片贴合为整体：相邻边去圆角，仅保留外侧圆角 */
 .settings-page__group1 .settings-page__link-card:first-child {
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
@@ -800,12 +789,10 @@ function goAgreement() {
   box-sizing: border-box;
   border-radius: 48rpx;
   background: var(--color-card-bg);
-  box-shadow: inset 0 0 0 1px var(--color-border-card), var(--shadow-card);
 }
 
 .settings-page__link-card--plan {
   background: var(--color-selected-bg);
-  box-shadow: inset 0 0 0 1px var(--color-brand-bg), var(--shadow-card);
 }
 
 .settings-page__link-left {
@@ -888,7 +875,6 @@ function goAgreement() {
 .settings-page__group2 {
   border-radius: 48rpx;
   background: var(--color-card-bg);
-  box-shadow: var(--shadow-card);
   overflow: hidden;
 }
 

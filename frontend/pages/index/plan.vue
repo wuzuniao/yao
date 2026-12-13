@@ -445,7 +445,6 @@ async function handleUpdateSubmit(planId, payload) {
   box-sizing: border-box;
   border-radius: 24rpx;
   background: var(--color-card-bg);
-  box-shadow: inset 0 0 0 1px var(--color-border), var(--shadow-card);
 }
 
 /* 卡片切换淡入过渡 */
@@ -482,7 +481,6 @@ async function handleUpdateSubmit(planId, payload) {
   box-sizing: border-box;
   border-radius: 24rpx;
   background: var(--color-card-bg);
-  box-shadow: var(--shadow-card);
   overflow: hidden;
 }
 
@@ -593,7 +591,6 @@ async function handleUpdateSubmit(planId, payload) {
   box-sizing: border-box;
   border-radius: 0 0 24rpx 24rpx;
   background: var(--color-card-bg);
-  box-shadow: inset 0 0 0 1px var(--color-border), var(--shadow-card);
   /* 顶部无 margin，与卡片底部紧密衔接，呈现从卡片延伸的视觉效果 */
 }
 

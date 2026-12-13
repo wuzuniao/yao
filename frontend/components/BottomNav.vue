@@ -79,7 +79,6 @@ function handleClick(type) {
   box-sizing: border-box;
   border-radius: 9999px;
   background: var(--color-card-bg);
-  box-shadow: var(--shadow-popup);
   display: flex;
   align-items: center;
   justify-content: center;

@@ -1357,7 +1357,6 @@ async function handleUpdateWechat() {
   box-sizing: border-box;
   border-radius: 24rpx;
   background: var(--color-card-bg);
-  box-shadow: inset 0 0 0 1px var(--color-border), var(--shadow-card);
   display: flex;
   flex-direction: column;
   gap: 32rpx;
@@ -1419,7 +1418,6 @@ async function handleUpdateWechat() {
   box-sizing: border-box;
   border-radius: 24rpx;
   background: var(--color-card-bg);
-  box-shadow: inset 0 0 0 1px var(--color-border), var(--shadow-card);
   display: flex;
   flex-direction: column;
   gap: 32rpx;

@@ -497,7 +497,6 @@ onReachBottom(() => {
   box-sizing: border-box;
   background: var(--color-card-bg);
   border-radius: 24rpx;
-  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
   overflow: hidden;

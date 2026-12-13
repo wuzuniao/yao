@@ -1099,7 +1099,6 @@ function handleLogout() {
 .profile-page__group {
   border-radius: 48rpx;
   background: var(--color-card-bg);
-  box-shadow: var(--shadow-card);
   overflow: hidden;
 }
 

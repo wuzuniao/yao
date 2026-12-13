@@ -372,7 +372,6 @@ function goLogin() {
   box-sizing: border-box;
   background: var(--color-card-bg);
   border-radius: 48rpx;
-  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
   gap: 48rpx;

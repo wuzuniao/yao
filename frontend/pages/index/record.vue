@@ -1333,7 +1333,6 @@ onShow(() => {
   box-sizing: border-box;
   border-radius: 24rpx;
   background: var(--color-card-bg);
-  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
   gap: 24rpx;
@@ -1367,7 +1366,6 @@ onShow(() => {
   padding: 64rpx 0;
   border-radius: 24rpx;
   background: var(--color-card-bg);
-  box-shadow: var(--shadow-card);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1683,7 +1681,6 @@ onShow(() => {
   box-sizing: border-box;
   border-radius: 24rpx;
   background: var(--color-card-bg);
-  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
   gap: 16rpx;
@@ -1773,7 +1770,6 @@ onShow(() => {
   box-sizing: border-box;
   border-radius: 24rpx;
   background: var(--color-card-bg);
-  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
   gap: 32rpx;
