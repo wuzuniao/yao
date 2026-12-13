@@ -223,7 +223,8 @@
       },
       "utils": {
         "描述": "前端通用工具函数目录",
-        "authCookie.js": "跨子域 SSO Cookie 工具（H5 专用，App/小程序端 no-op）：令牌双件套+用户信息同步写入父域 Cookie wz_sso（Domain=.wuzuniao.com，SameSite=Lax，HTTPS 加 Secure；开发环境省略 Domain 由 Cookie 不分端口特性互通 localhost 各端口）；syncAuthCookie（登录/刷新后写入，保留旧 rt/ui）、restoreAuthFromCookie（本域无 token 而 Cookie 有时恢复到 storage，user store 初始化调用——auth 子域登录后本域首次访问通行）、clearAuthCookie（登出/401 清除）、readAuthCookie；与 auth 端 sso-cookie.js 为同一 Cookie 协议的两端实现（名 wz_sso 与 encodeURIComponent(JSON) 编码格式必须一致）"
+        "authCookie.js": "跨子域 SSO Cookie 工具（H5 专用，App/小程序端 no-op）：令牌双件套+用户信息同步写入父域 Cookie wz_sso（Domain=.wuzuniao.com，SameSite=Lax，HTTPS 加 Secure；开发环境省略 Domain 由 Cookie 不分端口特性互通 localhost 各端口）；syncAuthCookie（登录/刷新后写入，保留旧 rt/ui）、restoreAuthFromCookie（本域无 token 而 Cookie 有时恢复到 storage，user store 初始化调用——auth 子域登录后本域首次访问通行）、clearAuthCookie（登出/401 清除）、readAuthCookie；与 auth 端 sso-cookie.js 为同一 Cookie 协议的两端实现（名 wz_sso 与 encodeURIComponent(JSON) 编码格式必须一致）",
+        "planStatus.js": "计划打卡状态计算共享模块（纯函数，首页主卡片与设置页共用）：日期/提醒日判定 isPlanOnDate、匹配窗口 computeDayWindows、当前打卡目标 computePlanTarget、提醒时间排序 toSortedTimes、时间点打卡判定 isSlotChecked、打卡状态 computeCheckinStatus（disabled/waiting/active/done，含漏打卡提醒的补打优先）、状态徽章 computeBadge/badgeText（进行中/待打卡/倒计时/明日再来/已结束）；口径与后端 CheckinService.compute_day_windows 一致"
       },
       "static": {
         "描述": "HBuilderX 标准静态资源目录（原样拷贝到产物，不参与构建处理；部分资源由 vite.config.js 的 removeUnusedAssets 插件在小程序构建后清理——share-cover.png/favicon.ico，见各条目说明）",

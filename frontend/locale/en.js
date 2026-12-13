@@ -295,7 +295,6 @@ export default {
     login: 'Sign in',
     defaultSlogan: '"Stay passionate, chase the horizon, and make every day count."',
     plan: 'Create a Plan',
-    planActive: 'Active',
     notification: 'Notification Methods',
     help: 'Help Center',
     contact: 'Contact Us',

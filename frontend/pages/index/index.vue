@@ -76,12 +76,22 @@
           <!-- 主要卡片（不设置点击事件，仅展示当前选中任务） -->
           <view class="index-page__primary-card">
             <view class="index-page__primary-copy">
-              <text class="index-page__primary-title">{{ primaryPlan.name }}</text>
+              <!-- 标题行：整串放得下时与徽章同行（徽章靠右）；放不下时按逐字测量结果拆成两行——
+                   第一行标题铺满整宽，第二行为剩余标题（超出省略号）+ 右侧徽章。
+                   说明：微信真机上 float 的排除区恒从容器顶部计算，CSS 无法实现「第一行满宽 + 徽章在第二行」 -->
+              <view class="index-page__primary-head" :class="{ 'index-page__primary-head--split': titleSplit }">
+                <text class="index-page__primary-title">{{ titleLine1 }}</text>
+                <view class="index-page__status-badge" :class="'index-page__status-badge--' + checkinState.status">
+                  <view class="index-page__status-dot"></view>
+                  <text class="index-page__status-text">{{ statusBadgeText }}</text>
+                </view>
+                <text v-if="titleSplit" class="index-page__primary-title-rest">{{ titleLine2 }}</text>
+              </view>
+              <!-- 逐字测量层：不可见、不参与布局，仅用于计算标题换行位置 -->
+              <view class="index-page__title-measure">
+                <text v-for="(ch, i) in titleChars" :key="i" class="index-page__title-measure-char">{{ ch }}</text>
+              </view>
               <text class="index-page__primary-desc">{{ primaryPlan.remark || $t('home.noRemark') }}</text>
-            </view>
-            <view class="index-page__status-badge" :class="'index-page__status-badge--' + checkinState.status">
-              <view class="index-page__status-dot"></view>
-              <text class="index-page__status-text">{{ statusBadgeText }}</text>
             </view>
           </view>
 
@@ -183,7 +193,7 @@
  *    - 打卡记录匹配：按相邻提醒的中点划分匹配区间，覆盖全天0:00-24:00无间隙、无留白
  *    - 用户不在线时（onHide）不进行检查，清除定时器；onShow 时重启并立即同步
  */
-import { ref, computed, onUnmounted, getCurrentInstance, nextTick } from 'vue'
+import { ref, computed, watch, onUnmounted, getCurrentInstance, nextTick } from 'vue'
 import { onShow, onHide } from '@dcloudio/uni-app'
 import NoticeButton from '../../components/NoticeButton.vue'
 import BottomNav from '../../components/BottomNav.vue'
@@ -194,6 +204,14 @@ import { useLanguageStore } from '../../store/modules/language'
 import { listPlans } from '../../api/modules/plan'
 import { createCheckin, listTodayCheckins } from '../../api/modules/checkin'
 import { listNotificationChannels } from '../../api/modules/notification'
+import {
+  toSortedTimes,
+  computeCheckinStatus,
+  computeBadge,
+  badgeText,
+  computePlanTarget,
+  parseIsoToMinutes
+} from '../../utils/planStatus'
 import checkinInactiveIcon from '../../assets/images/daka_0.png'
 import checkinDoneIcon from '../../assets/images/daka_1.png'
 import brandLogo from '../../assets/images/touxiang/hong.png'
@@ -421,197 +439,22 @@ const secondaryPlan = computed(() => {
   return activePlans.value.find(p => p.id !== primaryId) || activePlans.value[1]
 })
 
-// ===== 计划提醒日与匹配窗口（与后端 CheckinService.compute_day_windows 口径一致） =====
-
-// 日期字符串加减天数（'YYYY-MM-DD' ± n 天）
-function addDays(dateStr, days) {
-  const d = new Date(dateStr + 'T00:00:00')
-  d.setDate(d.getDate() + days)
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${d.getFullYear()}-${m}-${day}`
-}
-
-// 今日日期字符串（YYYY-MM-DD）
-function todayDateStr() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-// 计划在某日是否为有效提醒日（日期范围内 + 频率类型命中）
-// - repeat_type=0 每天：兼容历史数据仍按 repeat_weekdays 位掩码判定（新计划恒 127）
-// - repeat_type=1 指定日期：日期清单命中
-// - repeat_type=2 按上次打卡间隔：next_remind_date <= 当日（到期未打卡每天提醒）
-function isPlanOnDate(plan, dateStr) {
-  if (plan.start_date > dateStr || plan.end_date < dateStr) return false
-  const repeatType = plan.repeat_type ?? 0
-  if (repeatType === 1) {
-    return Array.isArray(plan.repeat_dates) && plan.repeat_dates.includes(dateStr)
-  }
-  if (repeatType === 2) {
-    return Boolean(plan.next_remind_date) && dateStr >= plan.next_remind_date
-  }
-  const weekdays = plan.repeat_weekdays ?? 127
-  const d = new Date(dateStr + 'T00:00:00')
-  // JS getDay(): 0=周日…6=周六 → 位掩码 bit=(getDay()+6)%7（周一=0…周日=6）
-  return Boolean(weekdays & (1 << ((d.getDay() + 6) % 7)))
-}
-
-// 某提醒时间点末次催办相对提醒时间的偏移分钟（count=3→+60；2→+间隔；1→0）
-function lastFollowupOffsetMinutes(t) {
-  const count = t.followupCount ?? 3
-  if (count === 3) return 60
-  if (count === 2) return t.followupIntervalMin ?? 10
-  return 0
-}
-
-// 末次提醒匹配区间跨日延伸终点（相对当日 0 点分钟数，恒 >= 1440）
-// 终点 = min(跨日中点, 末次催办 + 30 分钟宽限)；次日非提醒日时直接取催办+宽限
-// 与后端 checkin_service._last_reminder_ext_end_minutes 完全一致
-const CROSS_DAY_GRACE_MINUTES = 30
-
-function lastReminderExtEndMinutes(plan, dateStr, times) {
-  if (times.length === 0) return 1440
-  const last = times[times.length - 1]
-  const followupEnd = last.minutes + lastFollowupOffsetMinutes(last) + CROSS_DAY_GRACE_MINUTES
-  if (isPlanOnDate(plan, addDays(dateStr, 1))) {
-    const nextFirst = times[0].minutes + 1440
-    const crossMid = Math.floor((last.minutes + nextFirst) / 2)
-    return Math.max(1440, Math.min(crossMid, followupEnd))
-  }
-  return Math.max(1440, followupEnd)
-}
-
-// 某计划某日的完整匹配窗口（与后端 CheckinService.compute_day_windows 一致）
-// - intervals：各提醒时间的匹配区间（末次 end 可 >1440 跨日延伸至次日）
-// - prevExtEnd：前一日末次提醒补打窗口在本日的结束分钟（0=前一日无延伸）
-function computeDayWindows(plan, dateStr, times) {
-  let prevExtEnd = 0
-  if (times.length > 0 && isPlanOnDate(plan, addDays(dateStr, -1))) {
-    prevExtEnd = Math.max(0, lastReminderExtEndMinutes(plan, addDays(dateStr, -1), times) - 1440)
-  }
-  const intervals = []
-  const n = times.length
-  for (let i = 0; i < n; i++) {
-    const m = times[i].minutes
-    const start = i === 0 ? prevExtEnd : Math.floor((times[i - 1].minutes + m) / 2)
-    const end = i < n - 1
-      ? Math.floor((m + times[i + 1].minutes) / 2)
-      : lastReminderExtEndMinutes(plan, dateStr, times)
-    intervals.push({ start, end })
-  }
-  return { intervals, prevExtEnd }
-}
-
-// 计算某计划当前时刻的打卡目标（含跨日补打窗口）
-// 返回 { timeId, idx, intervalStart, intervalEnd, crossDay } 或 null（当前无可打卡目标）
-// - 今日提醒日：先判前日末次提醒跨日补打段（凌晨 < prevExtEnd 时归属前日末次提醒），
-//   再按今日区间归属（末次区间跨日延伸段已过则无目标）
-// - 今日非提醒日：仅前日末次提醒的跨日补打窗口内可打卡（与后端 create_checkin 提醒日校验一致）
-// - checkedMinutes：该计划今日打卡记录（分钟数）；按打卡间隔计划打卡后 next_remind_date 前移，
-//   当日不再命中提醒日，用打卡记录兜底保持「已打卡」展示
-function computePlanTarget(plan, times, nowMinutes, checkedMinutes = []) {
-  if (times.length === 0) return null
-  const today = todayDateStr()
-  const todayOn = isPlanOnDate(plan, today)
-  const yesterdayOn = isPlanOnDate(plan, addDays(today, -1))
-  const lastIdx = times.length - 1
-  if (todayOn) {
-    const win = computeDayWindows(plan, today, times)
-    if (yesterdayOn && win.prevExtEnd > 0 && nowMinutes < win.prevExtEnd) {
-      return { timeId: times[lastIdx].id, idx: lastIdx, intervalStart: 0, intervalEnd: win.prevExtEnd, crossDay: true }
-    }
-    for (let i = 0; i < win.intervals.length; i++) {
-      if (nowMinutes >= win.intervals[i].start && nowMinutes < win.intervals[i].end) {
-        return {
-          timeId: times[i].id, idx: i,
-          intervalStart: win.intervals[i].start, intervalEnd: win.intervals[i].end,
-          crossDay: false
-        }
-      }
-    }
-    return null
-  }
-  if (yesterdayOn) {
-    const prevExtToday = lastReminderExtEndMinutes(plan, addDays(today, -1), times) - 1440
-    if (prevExtToday > 0 && nowMinutes < prevExtToday) {
-      return { timeId: times[lastIdx].id, idx: lastIdx, intervalStart: 0, intervalEnd: prevExtToday, crossDay: true }
-    }
-  }
-  // 按打卡间隔计划当日已打卡：next_remind_date 已前移，用打卡记录兜底为「已打卡」
-  if ((plan.repeat_type ?? 0) === 2 && (checkedMinutes || []).length > 0) {
-    return { timeId: times[lastIdx].id, idx: lastIdx, intervalStart: 0, intervalEnd: 1440, crossDay: false }
-  }
-  return null
-}
-
 // 排序后的提醒时间列表（分钟数，含提醒次数/间隔配置）
-const sortedTimes = computed(() => {
-  if (!primaryPlan.value) return []
-  return (primaryPlan.value.notification_times || []).map(t => {
-    const [h, m] = t.notification_time.split(':').map(Number)
-    return {
-      id: t.id,
-      time: t.notification_time,
-      minutes: h * 60 + m,
-      followupCount: t.followup_count ?? 3,
-      followupIntervalMin: t.followup_interval_min ?? 10
-    }
-  }).sort((a, b) => a.minutes - b.minutes)
-})
-
-// 将 ISO 时间字符串（如 "2026-07-02T14:30:00"）转换为当日分钟数（14*60+30=870）
-function parseIsoToMinutes(isoStr) {
-  if (!isoStr) return 0
-  const timePart = isoStr.split('T')[1] || ''
-  const parts = timePart.split(':').map(Number)
-  return (parts[0] || 0) * 60 + (parts[1] || 0)
-}
+const sortedTimes = computed(() => toSortedTimes(primaryPlan.value))
 
 // 打卡状态计算：'disabled' | 'waiting' | 'active' | 'done'
-// 判定优先级（从高到低）：
-// 1. disabled: 未登录/无任务/今日无可打卡目标（非提醒日且不在前日跨日补打窗口/无提醒时间/跨日延伸段已过）
-// 2. forceActive: 用户长按3秒强制重置 → active（允许从 done/waiting 重新打卡）
-// 3. done: 当前匹配区间（含跨日补打窗口）已匹配到打卡记录（优先于时间窗口判断，不受 t_1-120 阻断）
-// 4. waiting: 未到第一个提醒时间的"开始打卡时间"（t_1 - 120）；跨日补打目标不受此限制
-// 5. active: 已到开始打卡时间且当前匹配区间未打卡
+// 判定细节（含漏打卡提醒的补打优先）见 utils/planStatus.js 的 computeCheckinStatus
 const checkinState = computed(() => {
   if (!isLoggedIn.value || !hasActivePlans.value) return { status: 'disabled' }
-  if (!primaryPlan.value) return { status: 'disabled' }
-  const times = sortedTimes.value
-  if (times.length === 0) return { status: 'disabled' }
-
   const now = new Date()
   const nowMinutes = now.getHours() * 60 + now.getMinutes()
-
-  // 当前打卡目标（今日区间或前日末次提醒跨日补打窗口；null=今日无可打卡目标）
-  const target = computePlanTarget(primaryPlan.value, times, nowMinutes, todayCheckinMinutes.value)
-  if (!target) return { status: 'disabled' }
-
-  // 长按重置：强制为 active（优先级最高，允许已打卡后重新打卡）
-  if (forceActive.value) {
-    return { status: 'active', timeId: target.timeId }
-  }
-
-  // 判定当前匹配区间是否已打卡（优先于时间窗口判断；凌晨补打记录同样命中跨日窗口）
-  const isChecked = todayCheckinMinutes.value.some(
-    r => r.minutes >= target.intervalStart && r.minutes < target.intervalEnd
+  return computeCheckinStatus(
+    primaryPlan.value,
+    sortedTimes.value,
+    nowMinutes,
+    todayCheckinMinutes.value,
+    forceActive.value
   )
-  if (isChecked) {
-    return { status: 'done', timeId: target.timeId }
-  }
-
-  // 跨日补打目标：前日提醒早已到达，不受 t_1-120 waiting 限制
-  if (target.crossDay) {
-    return { status: 'active', timeId: target.timeId }
-  }
-
-  // 未到第一个提醒的开始打卡时间（t_1 - 120）→ waiting
-  if (nowMinutes < times[0].minutes - 120) {
-    return { status: 'waiting' }
-  }
-
-  return { status: 'active', timeId: target.timeId }
 })
 
 // 按钮是否禁用（灰色"无打卡任务"）
@@ -642,58 +485,112 @@ const checkinIcon = computed(() => {
   return isCheckinDone.value ? checkinDoneIcon : checkinInactiveIcon
 })
 
-// 倒计时文案（剩余分钟数 → 本地化时长文本）
-function countdownText(minutes) {
-  const h = Math.floor(minutes / 60)
-  const m = minutes % 60
-  if (h === 0) return t('home.statusCountdownMin', { m })
-  if (m === 0) return t('home.statusCountdownHour', { h })
-  return t('home.statusCountdownHourMin', { h, m })
-}
-
-// 主要卡片状态徽章文案：今日下一次打卡时间倒计时（替换原静态「进行中」）
-// 判定顺序：
-// 1. 今日为提醒日：前日末次提醒跨日补打窗口内未打卡 → 待打卡；各提醒时间按匹配区间
-//    是否打卡判定，全部完成 → 计划结束日无次日显示「已结束」，否则「明日再来」；
-//    未全部完成 → 取第一个未打卡提醒时间，未到点显示剩余时长，已到点显示「待打卡」
-// 2. 今日非提醒日：前日跨日补打窗口未打卡 → 待打卡；滚动间隔计划当日已打卡 → 明日再来/已结束
-// 3. 今日无打卡安排（非提醒日且无跨日窗口）或计划无提醒时间 → 保持「进行中」
+// 主要卡片状态徽章文案：见 utils/planStatus.js 的 computeBadge / badgeText
 const statusBadgeText = computed(() => {
   void languageStore.current // 建立语言依赖，切换语言时即时更新
-  const plan = primaryPlan.value
-  const times = sortedTimes.value
-  if (!plan || times.length === 0) return t('home.statusActive')
-
   const now = new Date(nowTick.value)
   const nowMinutes = now.getHours() * 60 + now.getMinutes()
-  const today = todayDateStr()
-  const checked = todayCheckinMinutes.value
-  const isChecked = (start, end) => checked.some(r => r.minutes >= start && r.minutes < end)
-  // 计划最后一日（结束日期无次日）打卡完成后即结束
-  const isLastDay = Boolean(plan.end_date) && plan.end_date <= today
-
-  if (isPlanOnDate(plan, today)) {
-    const windows = computeDayWindows(plan, today, times)
-    // 前日末次提醒的跨日补打窗口内且尚未打卡：本次打卡已到点
-    if (windows.prevExtEnd > 0 && nowMinutes < windows.prevExtEnd && !isChecked(0, windows.prevExtEnd)) {
-      return t('home.statusPending')
-    }
-    const pendingIndex = windows.intervals.findIndex(iv => !isChecked(iv.start, iv.end))
-    if (pendingIndex === -1) {
-      return isLastDay ? t('home.statusEnded') : t('home.statusTomorrow')
-    }
-    const targetMinutes = times[pendingIndex].minutes
-    return targetMinutes > nowMinutes
-      ? countdownText(targetMinutes - nowMinutes)
-      : t('home.statusPending')
-  }
-
-  // 今日非提醒日：仅前日跨日补打窗口或滚动间隔计划当日已打卡仍属今日打卡安排
-  const target = computePlanTarget(plan, times, nowMinutes, checked)
-  if (!target) return t('home.statusActive')
-  if (!isChecked(target.intervalStart, target.intervalEnd)) return t('home.statusPending')
-  return isLastDay ? t('home.statusEnded') : t('home.statusTomorrow')
+  return badgeText(
+    computeBadge(primaryPlan.value, sortedTimes.value, nowMinutes, todayCheckinMinutes.value),
+    t
+  )
 })
+
+// ===== 主卡片标题换行位置（逐字测量） =====
+// 目标：标题整串与徽章放不下时，第一行标题铺满整宽、剩余文字与徽章同排第二行。
+// 微信真机上 float 的排除区恒从容器顶部计算（margin 只影响视觉位置），CSS 无法实现该效果，
+// 因此按逐字测量结果把标题拆成两段渲染。
+const titleChars = ref([]) // 逐字测量用的字符数组
+const titleFullName = ref('') // 当前已渲染的完整标题，用于判断是否需要先回到整串布局
+const titleLine1 = ref('') // 第一行标题
+const titleLine2 = ref('') // 第二行（剩余标题）
+const titleSplit = ref(false) // 是否已拆行
+
+function layoutTitle(retry = 1) {
+  const name = primaryPlan.value?.name || ''
+  if (!name) {
+    titleChars.value = []
+    titleFullName.value = ''
+    titleLine1.value = ''
+    titleLine2.value = ''
+    titleSplit.value = false
+    return
+  }
+  const chars = Array.from(name)
+  // 标题变了先回到整串布局（避免闪现上一条标题的拆行结果）；仅徽章文案变化时保持当前布局
+  if (name !== titleFullName.value) {
+    titleFullName.value = name
+    titleLine1.value = name
+    titleLine2.value = ''
+    titleSplit.value = false
+  }
+  titleChars.value = chars
+  nextTick(() => {
+    const retryLater = () => {
+      if (retry > 0) setTimeout(() => layoutTitle(retry - 1), 120)
+    }
+    // avail：标题可用宽度；badgeWidth：徽章宽度；widths：每个字符的渲染宽度
+    const apply = (avail, badgeWidth, widths) => {
+      if (!avail || !badgeWidth || widths.length !== chars.length) {
+        retryLater()
+        return
+      }
+      const total = widths.reduce((sum, w) => sum + w, 0)
+      // 整串能与徽章并排：不拆行
+      if (total + uni.upx2px(16) + badgeWidth <= avail) {
+        titleLine1.value = name
+        titleLine2.value = ''
+        titleSplit.value = false
+        return
+      }
+      // 否则取「不超过整宽」的最长前缀作为第一行，其余放第二行
+      let acc = 0
+      let k = 0
+      for (let i = 0; i < widths.length; i++) {
+        if (acc + widths[i] > avail - 1) break
+        acc += widths[i]
+        k++
+      }
+      k = Math.max(1, Math.min(k, chars.length - 1))
+      titleLine1.value = chars.slice(0, k).join('')
+      titleLine2.value = chars.slice(k).join('')
+      titleSplit.value = true
+    }
+    // #ifdef H5
+    // H5 端使用 DOM API 测量（createSelectorQuery 在 H5 端有 parentElement 兼容问题）
+    const headEl = document.querySelector('.index-page__primary-head')
+    const badgeEl = document.querySelector('.index-page__status-badge')
+    const charEls = document.querySelectorAll('.index-page__title-measure-char')
+    if (!headEl || !badgeEl || !charEls.length) {
+      retryLater()
+      return
+    }
+    apply(
+      headEl.clientWidth,
+      badgeEl.offsetWidth,
+      Array.from(charEls).map((el) => el.getBoundingClientRect().width)
+    )
+    // #endif
+    // #ifndef H5
+    uni.createSelectorQuery()
+      .in(instance.proxy)
+      .select('.index-page__primary-head').boundingClientRect()
+      .select('.index-page__status-badge').boundingClientRect()
+      .selectAll('.index-page__title-measure-char').boundingClientRect()
+      .exec((res) => {
+        const [head, badge, charRects] = res || []
+        if (!head || !badge || !charRects || !charRects.length) {
+          retryLater()
+          return
+        }
+        apply(head.width, badge.width, charRects.map((r) => r.width))
+      })
+    // #endif
+  })
+}
+
+// 标题/徽章文案变化后重新计算（任务切换、语言切换、倒计时文案变化都会改变可用宽度）
+watch([() => primaryPlan.value?.name, statusBadgeText], layoutTitle)
 
 // 当前主要计划是否包含微信通知方式（用于打卡成功后决定是否自动补授权微信订阅消息）
 const hasWechatNotification = computed(() => {
@@ -1057,6 +954,8 @@ onShow(() => {
   }
   // loadActivePlans 内部已加载今日所有打卡记录并按新规则排序，无需再单独加载
   loadActivePlans()
+  // 页面重新可见后重新计算标题换行位置（字体/可用宽度可能已变化）
+  layoutTitle()
   // 已登录情况下，首页加载完成后触发一次未读站内信刷新，基于打卡记录自动标记已读并同步通知图标
   if (userStore.userInfo) {
     userStore.loadUnreadCount(true)
@@ -1453,17 +1352,61 @@ onUnmounted(() => {
   min-width: 0;
 }
 
+.index-page__primary-head {
+  display: flex;
+  /* 整串放得下时标题与徽章同行；拆行时第一行标题独占整行，剩余标题与徽章排第二行 */
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16rpx;
+}
+
 .index-page__primary-title {
   color: var(--color-text-primary);
   font-size: 48rpx;
   line-height: 64rpx;
   font-weight: 600;
-  /* 动态截断：占满可用宽度后省略号截断，padding-right 为右上角状态徽章（下次打卡倒计时）预留空间 */
+  /* 第一行标题：占满徽章之外的剩余宽度，单行显示，超出省略（正常情况由逐字测量保证恰好放下） */
+  order: 1;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* 拆行后：第一行标题占满整宽，剩余标题排在第二行左侧 */
+.index-page__primary-head--split .index-page__primary-title {
+  flex: 0 0 100%;
+}
+
+.index-page__primary-title-rest {
+  color: var(--color-text-primary);
+  font-size: 48rpx;
+  line-height: 64rpx;
+  font-weight: 600;
+  /* 第二行剩余标题：占据徽章左侧空间，放不下时省略号截断 */
+  order: 2;
+  flex: 1;
+  min-width: 0;
   white-space: nowrap;
-  padding-right: 340rpx;
-  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 逐字测量层：移出可视区、不参与布局 */
+.index-page__title-measure {
+  position: absolute;
+  left: -9999rpx;
+  top: 0;
+  white-space: nowrap;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.index-page__title-measure-char {
+  font-size: 48rpx;
+  line-height: 64rpx;
+  font-weight: 600;
 }
 
 .index-page__primary-desc {
@@ -1486,9 +1429,12 @@ onUnmounted(() => {
 }
 
 .index-page__status-badge {
-  position: absolute;
-  top: 34rpx;
-  right: 34rpx;
+  /* 同行时贴标题右侧；拆行后排第二行右端（margin-left:auto 吸收剩余空间）。
+     margin-bottom 使 56rpx 高的徽章在 64rpx 行高内垂直居中 */
+  order: 3;
+  flex-shrink: 0;
+  margin-left: auto;
+  margin-bottom: 4rpx;
   height: 56rpx;
   padding: 8rpx 16rpx;
   box-sizing: border-box;
@@ -1931,10 +1877,14 @@ onUnmounted(() => {
     padding: 16px;
     border-radius: 32px;
   }
-  .index-page__primary-title {
+  .index-page__primary-head {
+    gap: 8px;
+  }
+  .index-page__primary-title,
+  .index-page__primary-title-rest,
+  .index-page__title-measure-char {
     font-size: 24px;
     line-height: 32px;
-    padding-right: 180px;
   }
   .index-page__primary-desc {
     margin-top: 4px;
@@ -1942,8 +1892,7 @@ onUnmounted(() => {
     line-height: 24px;
   }
   .index-page__status-badge {
-    top: 17px;
-    right: 17px;
+    margin-bottom: 2px;
     height: 28px;
     padding: 4px 8px;
     gap: 4px;

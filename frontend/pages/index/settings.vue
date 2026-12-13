@@ -71,10 +71,14 @@
         <view class="settings-page__link-card settings-page__link-card--plan guide-target-plan-method" @click="!isDeletionScheduled && goPlan()">
           <view class="settings-page__link-left">
             <text class="settings-page__link-title">{{ $t('settings.plan') }}</text>
-            <!-- 仅当存在进行中的计划时显示"进行中"状态徽章 -->
-            <view class="settings-page__link-status" v-if="activePlanName">
+            <!-- 有进行中的计划时展示状态徽章：与首页打卡状态图标同口径（待打卡/倒计时/明日再来/已结束，颜色同步） -->
+            <view
+              v-if="activePlanName"
+              class="settings-page__link-status"
+              :class="'settings-page__link-status--' + activePlanStatus"
+            >
               <view class="settings-page__link-status-dot"></view>
-              <text class="settings-page__link-status-text">{{ $t('settings.planActive') }}</text>
+              <text class="settings-page__link-status-text">{{ activePlanBadgeText }}</text>
             </view>
           </view>
           <view class="settings-page__link-right">
@@ -142,8 +146,8 @@
  *  - 分组 2（帮助入口）：帮助中心、联系我们、隐私政策
  *  - 底部固定导航栏（BottomNav），当前激活项为"设置"
  */
-import { computed, ref, onMounted, watch, nextTick } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { computed, ref, onUnmounted, watch, nextTick } from 'vue'
+import { onShow, onHide } from '@dcloudio/uni-app'
 import NoticeButton from '../../components/NoticeButton.vue'
 import BottomNav from '../../components/BottomNav.vue'
 import BeginnerGuide from '../../components/BeginnerGuide.vue'
@@ -156,14 +160,24 @@ import { useUserStore } from '../../store/modules/user'
 import { useGuideStore } from '../../store/modules/guide'
 import { listNotificationChannels } from '../../api/modules/notification'
 import { listPlans } from '../../api/modules/plan'
+import { listTodayCheckins } from '../../api/modules/checkin'
+import { useLanguageStore } from '../../store/modules/language'
 import { useShare } from '../../composables/useShare'
 import { useGuideTarget } from '../../composables/useGuideTarget'
 import { t } from '../../locale'
+import {
+  toSortedTimes,
+  computeBadge,
+  badgeText,
+  computeCheckinStatus,
+  parseIsoToMinutes
+} from '../../utils/planStatus'
 
 useShare({ title: t('share.settings') })
 
 const userStore = useUserStore()
 const guideStore = useGuideStore()
+const languageStore = useLanguageStore()
 
 // 新手引导：上报用户资料卡片、通知方式、制定计划入口位置
 // 解构 requery 方法，供管理员按钮出现导致布局变化时手动重新查询
@@ -224,11 +238,49 @@ watch(showMemberCard, () => {
 // 用户的通知渠道列表和计划列表（从数据库动态加载）
 const channels = ref([])
 const plans = ref([])
+// 今日打卡记录（计划状态徽章依赖，与首页同口径）
+const todayCheckins = ref([])
+// 当前时刻（每分钟刷新，驱动倒计时文案与状态切换）
+const nowTick = ref(Date.now())
+
+// 计算属性：第一个进行中的计划（名称与状态徽章共用）
+const activePlan = computed(() => plans.value.find(p => p.status === 1) || null)
 
 // 计算属性：第一个进行中的计划名称（无则返回空字符串）
-const activePlanName = computed(() => {
-  const activePlan = plans.value.find(p => p.status === 1)
-  return activePlan ? activePlan.name : ''
+const activePlanName = computed(() => (activePlan.value ? activePlan.value.name : ''))
+
+// 该计划的提醒时间点与今日打卡记录
+const activePlanTimes = computed(() => toSortedTimes(activePlan.value))
+const activePlanChecked = computed(() => {
+  const planId = activePlan.value ? activePlan.value.id : null
+  if (planId === null) return []
+  return todayCheckins.value
+    .filter(r => r.plan_id === planId && r.actual_time)
+    .map(r => ({ timeId: r.plan_time_id, minutes: parseIsoToMinutes(r.actual_time) }))
+})
+
+function currentMinutes() {
+  const now = new Date(nowTick.value)
+  return now.getHours() * 60 + now.getMinutes()
+}
+
+// 徽章状态与首页打卡状态一致：active 可打卡 / done 已打卡 / waiting 未到时间 / disabled 无任务
+const activePlanStatus = computed(() => {
+  return computeCheckinStatus(
+    activePlan.value,
+    activePlanTimes.value,
+    currentMinutes(),
+    activePlanChecked.value
+  ).status
+})
+
+// 徽章文案：待打卡 / 倒计时 / 明日再来 / 已结束（与首页主卡片一致）
+const activePlanBadgeText = computed(() => {
+  void languageStore.current // 建立语言依赖，切换语言时即时更新
+  return badgeText(
+    computeBadge(activePlan.value, activePlanTimes.value, currentMinutes(), activePlanChecked.value),
+    t
+  )
 })
 
 // 计算属性：右侧展示的主通知方式名称
@@ -281,17 +333,56 @@ async function loadPlans() {
   }
 }
 
-onMounted(() => {
-  loadPlans()
-})
+// 加载今日打卡记录（计划状态徽章依赖；失败时保留上一状态，不影响页面渲染）
+async function loadTodayCheckinsForStatus() {
+  if (!userStore.userInfo) {
+    todayCheckins.value = []
+    return
+  }
+  try {
+    const res = await listTodayCheckins()
+    if (res.code === 0 && res.data) {
+      todayCheckins.value = res.data
+    }
+  } catch (e) {
+    console.warn('加载今日打卡记录失败', e)
+  }
+}
+
+// 每分钟刷新当前时刻，使徽章在倒计时/待打卡/明日再来之间自动切换
+let statusTimer = null
+function startStatusTimer() {
+  if (statusTimer) return
+  statusTimer = setInterval(() => {
+    nowTick.value = Date.now()
+  }, 60000)
+}
+function stopStatusTimer() {
+  if (statusTimer) {
+    clearInterval(statusTimer)
+    statusTimer = null
+  }
+}
 
 // 新手引导：页面显示时上报当前页面（引导激活时推进/回退步骤）
 // 进入设置页时加载通知渠道列表：后端 list_by_user 懒创建站内信渠道
-// （用户系统迁移后新用户不再由 auth 联动创建，每次进入设置页检查、无则自动补建；
-//   置于 onShow 而非 onMounted，覆盖登录后返回、从通知方式页返回等页面实例已存在的场景）
+// （用户系统迁移后新用户不再由 auth 联动创建，每次进入设置页检查、无则自动补建）
+// 同时刷新计划与今日打卡记录，保证状态徽章与首页保持一致
 onShow(() => {
+  nowTick.value = Date.now()
+  loadPlans()
+  loadTodayCheckinsForStatus()
+  startStatusTimer()
   loadChannels()
   guideStore.onPageEnter('settings')
+})
+
+onHide(() => {
+  stopStatusTimer()
+})
+
+onUnmounted(() => {
+  stopStatusTimer()
 })
 
 // 头像 key 与图片资源的映射
@@ -785,6 +876,8 @@ function goAgreement() {
   flex-direction: row;
   justify-content: space-between;
   align-items: center;
+  /* 左右两栏之间保底间距：状态徽章与右侧计划名称贴在一起时可读性差 */
+  gap: 24rpx;
   padding: 32rpx 32rpx;
   box-sizing: border-box;
   border-radius: 48rpx;
@@ -799,6 +892,8 @@ function goAgreement() {
   display: flex;
   flex-direction: column;
   gap: 8rpx;
+  /* 标题与状态徽章不压缩：空间不足时优先压缩右侧计划名称（名称本身带省略号截断） */
+  flex-shrink: 0;
 }
 
 .settings-page__link-title {
@@ -808,26 +903,48 @@ function goAgreement() {
   font-weight: 500;
 }
 
+/* 计划状态徽章：与首页打卡状态图标同款（胶囊 + 圆点 + 反白文字），颜色随状态切换 */
 .settings-page__link-status {
-  display: flex;
+  display: inline-flex;
   flex-direction: row;
   align-items: center;
-  gap: 8rpx;
-  padding-top: 8rpx;
+  align-self: flex-start;
+  gap: 6rpx;
+  height: 40rpx;
+  padding: 0 12rpx;
+  box-sizing: border-box;
+  border-radius: 9999px;
+  background: var(--color-btn-disabled-bg);
+  /* 徽章整体不压缩、文字不换行（倒计时较长时由右侧计划名称让位） */
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .settings-page__link-status-dot {
-  width: 16rpx;
-  height: 16rpx;
+  width: 12rpx;
+  height: 12rpx;
   border-radius: 9999px;
-  background: var(--color-brand);
+  background: var(--color-text-inverse);
 }
 
 .settings-page__link-status-text {
-  color: var(--color-brand);
-  font-size: 24rpx;
+  color: var(--color-text-inverse);
+  font-size: 22rpx;
   line-height: 32rpx;
-  font-weight: 400;
+  font-weight: 500;
+}
+
+/* 四态配色与首页一致：可打卡红 / 已打卡绿 / 未到时间橙 / 无任务灰（默认灰） */
+.settings-page__link-status--active {
+  background: var(--color-danger);
+}
+
+.settings-page__link-status--done {
+  background: var(--color-success);
+}
+
+.settings-page__link-status--waiting {
+  background: var(--color-warning);
 }
 
 .settings-page__link-right {
@@ -1034,6 +1151,7 @@ function goAgreement() {
     gap: 0;
   }
   .settings-page__link-card {
+    gap: 12px;
     padding: 16px 16px;
     border-radius: 24px;
   }
@@ -1045,15 +1163,16 @@ function goAgreement() {
     line-height: 24px;
   }
   .settings-page__link-status {
-    gap: 4px;
-    padding-top: 4px;
+    gap: 3px;
+    height: 20px;
+    padding: 0 6px;
   }
   .settings-page__link-status-dot {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
   }
   .settings-page__link-status-text {
-    font-size: 12px;
+    font-size: 11px;
     line-height: 16px;
   }
   .settings-page__link-right {

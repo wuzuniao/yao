@@ -297,7 +297,6 @@ export default {
     login: '请登录',
     defaultSlogan: '“保持热爱，奔赴山海，每一天都要好好生活。”',
     plan: '制定计划',
-    planActive: '进行中',
     notification: '通知方式',
     help: '帮助中心',
     contact: '联系我们',
