@@ -3,16 +3,19 @@
  * 主题图标批量换色脚本（构建期方案）
  *
  * 用法：node scripts/gen-theme-icons.js（或 npm run gen:theme-icons）
- * 输入：assets/images/ 下 10 个参与换色的 PNG（wise/green 主题原图）
+ * 输入：assets/images/ 下 6 个参与换色的 PNG（wise/green 主题原图）
  * 输出：static/theme-icons/{主题}/{图标名}.png，共 9 套（green 主题不生成，运行时直接引用原图）
  *
  * 注：底部导航图标（首页/记录/设置）已改为内联 SVG（mask + CSS 语义令牌换色），
- *    不再参与本脚本的 PNG 换色。
+ *    不再参与本脚本的 PNG 换色；
+ *    fanhui/jia_jihua/jilu_xq 三个品牌绿图标亦已改为内联 SVG 矢量重绘
+ *    （BackButton/member-pay 返回箭头、plan 新建入口加号、record 明细日历），
+ *    fanhui_light.png 随 BackButton SVG 化一并废弃。
  *
  * 换色规则（与 wise 主题的颜色对比关系对齐）：
  * 1. 逐像素最近锚点匹配（RGB 欧氏距离 ≤ MATCH_DIST）→ 替换为主题目标色，保留 alpha 抗锯齿形状；
  *    未命中任何锚点的像素保持原色（如 tongzhi_1 的红点、白色高光）。
- * 2. 目标色 = 该主题 global.scss 中同名 palette 键的值（如 dh_*_1 的 #2F6C00 → --palette-brand-base）。
+ * 2. 目标色 = 该主题 global.scss 中同名 palette 键的值（如 tz_znx 前景的 #2EAD4B → --palette-brand-base）。
  * 3. 对比度兜底（用户约定「暗色主题要突出对比，可按需调整」）：
  *    - 前景色与落点背景（卡片底/页面底）对比度不足时，按 WCAG 亮度公式向明度反方向逐步混色补救；
  *    - ink 主题无彩色（brand-light 为浅灰），铃铛改用墨黑主色（Vercel 单色图标风格）；
@@ -54,10 +57,6 @@ const THEMES = {
  * 特殊图标（bell/holes/znx）由 resolveAnchors 单独处理。
  */
 const ICONS = [
-  { file: 'fanhui.png', anchors: [{ from: '#2f6c00', key: 'base', bg: 'page', min: 2.5 }] },
-  { file: 'jia_jihua.png', anchors: [{ from: '#2f6c00', key: 'base', bg: 'card', min: 2.5 }] },
-  { file: 'jia_shijian.png', anchors: [{ from: '#2f6c00', key: 'base', bg: 'card', min: 2.5 }] },
-  { file: 'jilu_xq.png', anchors: [{ from: '#2f6c00', key: 'base', bg: 'card', min: 2.5 }] },
   { file: 'jilu_wc.png', anchors: [{ from: '#2ead4b', key: 'success', bg: 'card', min: 2.5 }] },
   { file: 'dl_fingerprint.png', anchors: [{ from: '#154d31', key: 'dark', bg: 'page', min: 2.5 }] },
   { file: 'tongzhi_0.png', special: 'bell' },
@@ -175,7 +174,7 @@ function resolveAnchors(name, themeKey, icon, log) {
       log.push(`  [调整] 站内信前景: base ${t.base} 与底色对比不足 → 品牌色阶改用 ${glyph}（对比度 ${contrast(glyph, body).toFixed(2)}）`)
     }
     return [
-      { from: '#2f6c00', to: glyph },
+      { from: '#2ead4b', to: glyph },
       { from: '#e2f6d5', to: body },
     ]
   }

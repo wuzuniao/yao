@@ -3,8 +3,8 @@
     <!-- 表单标题（新建模式显示，编辑模式由卡片外壳衔接不显示） -->
     <text v-if="showHeading" class="plan-form__heading">{{ $t('plan.newFormHeading') }}</text>
 
-    <!-- 计划名称 -->
-    <view class="plan-form__field">
+    <!-- 计划名称（独立纯色段卡） -->
+    <view class="plan-form__section">
       <text class="plan-form__label">{{ $t('plan.name') }}</text>
       <input
         class="plan-form__input"
@@ -20,8 +20,8 @@
       <text v-if="nameLimit.limitReached" class="plan-form__limit-text">{{ nameLimit.limitHint }}</text>
     </view>
 
-    <!-- 备注说明 -->
-    <view class="plan-form__field">
+    <!-- 备注说明（独立纯色段卡） -->
+    <view class="plan-form__section">
       <text class="plan-form__label">{{ $t('plan.remark') }}</text>
       <textarea
         class="plan-form__textarea"
@@ -37,142 +37,128 @@
       <text v-if="remarkLimit.limitReached" class="plan-form__limit-text">{{ remarkLimit.limitHint }}</text>
     </view>
 
-    <!-- 频率 + 起始日期 + 结束日期（合并为一个 1px 边框块：同属计划生效时间定义） -->
-    <view class="plan-form__group">
-      <!-- 频率（三选一：每天 / 指定日期 / 按打卡间隔；后两者选中后才展开子配置） -->
-      <view class="plan-form__field">
-        <text class="plan-form__label">{{ $t('plan.frequency') }}</text>
-        <view class="plan-form__mode-row">
-          <view class="plan-form__mode-item" @click="form.repeatType = 0">
-            <view class="plan-form__radio" :class="{ 'plan-form__radio--checked': form.repeatType === 0 }">
-              <view v-if="form.repeatType === 0" class="plan-form__radio-dot"></view>
-            </view>
-            <text class="plan-form__mode-text">{{ $t('plan.frequencyDaily') }}</text>
-          </view>
-          <view class="plan-form__mode-item" @click="form.repeatType = 1">
-            <view class="plan-form__radio" :class="{ 'plan-form__radio--checked': form.repeatType === 1 }">
-              <view v-if="form.repeatType === 1" class="plan-form__radio-dot"></view>
-            </view>
-            <text class="plan-form__mode-text">{{ $t('plan.frequencyDates') }}</text>
-          </view>
-          <view class="plan-form__mode-item" @click="form.repeatType = 2">
-            <view class="plan-form__radio" :class="{ 'plan-form__radio--checked': form.repeatType === 2 }">
-              <view v-if="form.repeatType === 2" class="plan-form__radio-dot"></view>
-            </view>
-            <text class="plan-form__mode-text">{{ $t('plan.frequencyInterval') }}</text>
-          </view>
-        </view>
-
-        <!-- 指定日期子配置：日期清单增删（首末日期自动作为计划起止日期） -->
-        <view v-if="form.repeatType === 1" class="plan-form__subfield">
-          <view class="plan-form__date-list-head">
-            <text class="plan-form__label-sub">{{ $t('plan.repeatDatesTitle') }}</text>
-            <picker mode="date" :value="newRepeatDate" :start="form.startDate" @change="handleAddRepeatDate">
-              <view class="plan-form__add-time">
-                <image class="plan-form__add-time-icon" :src="jiaShijian" mode="aspectFit" />
-                <text class="plan-form__add-time-text">{{ $t('plan.addRepeatDate') }}</text>
-              </view>
-            </picker>
-          </view>
-          <view v-if="form.repeatDates.length > 0" class="plan-form__repeat-dates">
-            <view v-for="d in form.repeatDates" :key="d" class="plan-form__repeat-date-chip">
-              <text class="plan-form__repeat-date-text">{{ d }}</text>
-              <text class="plan-form__repeat-date-remove" @click.stop="removeRepeatDate(d)">×</text>
-            </view>
-          </view>
-          <text v-else class="plan-form__followup-desc">{{ $t('plan.repeatDatesEmpty') }}</text>
-          <text class="plan-form__followup-desc">{{ $t('plan.repeatDatesHint') }}</text>
-        </view>
-
-        <!-- 按上次打卡间隔子配置：常用档位（90天/365天/2年）+ 自定义天数 -->
-        <view v-if="form.repeatType === 2" class="plan-form__subfield">
-          <view class="plan-form__duration-row">
-            <view
-              v-for="p in intervalPresets"
-              :key="p.days"
-              class="plan-form__duration-chip"
-              :class="{ 'plan-form__duration-chip--active': Number(form.repeatIntervalDays) === p.days }"
-              @click="form.repeatIntervalDays = p.days"
-            >{{ $t(p.labelKey) }}</view>
-          </view>
-          <input
-            class="plan-form__input plan-form__input--interval"
-            type="number"
-            v-model="form.repeatIntervalDays"
-            :placeholder="$t('plan.repeatIntervalPlaceholder')"
-            placeholder-class="plan-form__placeholder"
-          />
-          <text class="plan-form__followup-desc">{{ $t('plan.repeatIntervalHint') }}</text>
+    <!-- 频率（独立纯色段卡；三选一：每天 / 指定日期 / 按打卡间隔；后两者选中后才展开子配置） -->
+    <view class="plan-form__section">
+      <text class="plan-form__label">{{ $t('plan.frequency') }}</text>
+      <!-- 按钮按文字自适应宽度，排不下时换行（不用等宽类，避免长文案被压缩截断） -->
+      <view class="plan-form__opt-row">
+        <view
+          v-for="m in [{ value: 0, key: 'plan.frequencyDaily' }, { value: 1, key: 'plan.frequencyDates' }, { value: 2, key: 'plan.frequencyInterval' }]"
+          :key="m.value"
+          class="plan-form__opt"
+          :class="{ 'plan-form__opt--active': form.repeatType === m.value }"
+          @click="form.repeatType = m.value"
+        >
+          <text class="plan-form__opt-text">{{ $t(m.key) }}</text>
         </view>
       </view>
 
-      <!-- 起始日期（仅每天模式显示；指定日期由日期清单推导，按打卡间隔默认长期不结束） -->
-      <view v-if="form.repeatType === 0" class="plan-form__field">
-        <text class="plan-form__label">{{ $t('plan.dateRange') }}</text>
-        <view class="plan-form__date-range">
-          <picker mode="date" :value="form.startDate" @change="handleStartDateChange" class="plan-form__date-picker">
+      <!-- 指定日期子配置：日期清单增删（首末日期自动作为计划起止日期） -->
+      <view v-if="form.repeatType === 1" class="plan-form__subfield">
+        <view class="plan-form__date-list-head">
+          <text class="plan-form__label-sub">{{ $t('plan.repeatDatesTitle') }}</text>
+          <picker mode="date" :value="newRepeatDate" :start="form.startDate" @change="handleAddRepeatDate">
+            <view class="plan-form__add-btn">
+              <text class="plan-form__add-btn-plus">+</text>
+              <text class="plan-form__add-btn-text">{{ $t('plan.addRepeatDate') }}</text>
+            </view>
+          </picker>
+        </view>
+        <view v-if="form.repeatDates.length > 0" class="plan-form__repeat-dates">
+          <view v-for="d in form.repeatDates" :key="d" class="plan-form__opt plan-form__opt--sm plan-form__date-chip">
+            <text class="plan-form__repeat-date-text">{{ d }}</text>
+            <text class="plan-form__repeat-date-remove" @click.stop="removeRepeatDate(d)">×</text>
+          </view>
+        </view>
+        <text v-else class="plan-form__followup-desc">{{ $t('plan.repeatDatesEmpty') }}</text>
+        <text class="plan-form__followup-desc">{{ $t('plan.repeatDatesHint') }}</text>
+      </view>
+
+      <!-- 按上次打卡间隔子配置：常用档位（90天/365天/2年）+ 自定义天数 -->
+      <view v-if="form.repeatType === 2" class="plan-form__subfield">
+        <view class="plan-form__opt-row">
+          <view
+            v-for="p in intervalPresets"
+            :key="p.days"
+            class="plan-form__opt plan-form__opt--sm"
+            :class="{ 'plan-form__opt--active': Number(form.repeatIntervalDays) === p.days }"
+            @click="form.repeatIntervalDays = p.days"
+          ><text class="plan-form__opt-text">{{ $t(p.labelKey) }}</text></view>
+        </view>
+        <input
+          class="plan-form__input plan-form__input--interval"
+          type="number"
+          v-model="form.repeatIntervalDays"
+          :placeholder="$t('plan.repeatIntervalPlaceholder')"
+          placeholder-class="plan-form__placeholder"
+        />
+        <text class="plan-form__followup-desc">{{ $t('plan.repeatIntervalHint') }}</text>
+      </view>
+    </view>
+
+    <!-- 起始日期（独立纯色段卡，仅每天模式显示；指定日期由日期清单推导，按打卡间隔默认长期不结束） -->
+    <view v-if="form.repeatType === 0" class="plan-form__section">
+      <text class="plan-form__label">{{ $t('plan.dateRange') }}</text>
+      <view class="plan-form__date-range">
+        <picker mode="date" :value="form.startDate" @change="handleStartDateChange" class="plan-form__date-picker">
+          <view class="plan-form__picker-display">
+            <text
+              class="plan-form__picker-text"
+              :class="{ 'plan-form__picker-text--placeholder': !form.startDate }"
+            >{{ form.startDate || $t('plan.startDate') }}</text>
+          </view>
+        </picker>
+        <template v-if="form.endMode === 0">
+          <text class="plan-form__date-separator">{{ $t('plan.dateTo') }}</text>
+          <picker mode="date" :value="form.endDate" @change="handleEndDateChange" class="plan-form__date-picker">
             <view class="plan-form__picker-display">
               <text
                 class="plan-form__picker-text"
-                :class="{ 'plan-form__picker-text--placeholder': !form.startDate }"
-              >{{ form.startDate || $t('plan.startDate') }}</text>
+                :class="{ 'plan-form__picker-text--placeholder': !form.endDate }"
+              >{{ form.endDate || $t('plan.endDate') }}</text>
             </view>
           </picker>
-          <template v-if="form.endMode === 0">
-            <text class="plan-form__date-separator">{{ $t('plan.dateTo') }}</text>
-            <picker mode="date" :value="form.endDate" @change="handleEndDateChange" class="plan-form__date-picker">
-              <view class="plan-form__picker-display">
-                <text
-                  class="plan-form__picker-text"
-                  :class="{ 'plan-form__picker-text--placeholder': !form.endDate }"
-                >{{ form.endDate || $t('plan.endDate') }}</text>
-              </view>
-            </picker>
-          </template>
-        </view>
-        <!-- 时长快捷选项（从开始日期起含头共 N 天，仅按日期结束模式显示） -->
-        <view v-if="form.endMode === 0" class="plan-form__duration-row">
-          <view
-            class="plan-form__duration-chip"
-            :class="{ 'plan-form__duration-chip--active': isDurationChipActive(90) }"
-            @click="applyDurationQuick(90)"
-          >{{ $t('plan.durationQuick90') }}</view>
-          <view
-            class="plan-form__duration-chip"
-            :class="{ 'plan-form__duration-chip--active': isDurationChipActive(365) }"
-            @click="applyDurationQuick(365)"
-          >{{ $t('plan.durationQuick365') }}</view>
-        </view>
+        </template>
       </view>
+      <!-- 时长快捷选项（从开始日期起含头共 N 天，仅按日期结束模式显示） -->
+      <view v-if="form.endMode === 0" class="plan-form__opt-row">
+        <view
+          class="plan-form__opt plan-form__opt--sm"
+          :class="{ 'plan-form__opt--active': isDurationChipActive(90) }"
+          @click="applyDurationQuick(90)"
+        ><text class="plan-form__opt-text">{{ $t('plan.durationQuick90') }}</text></view>
+        <view
+          class="plan-form__opt plan-form__opt--sm"
+          :class="{ 'plan-form__opt--active': isDurationChipActive(365) }"
+          @click="applyDurationQuick(365)"
+        ><text class="plan-form__opt-text">{{ $t('plan.durationQuick365') }}</text></view>
+      </view>
+    </view>
 
-      <!-- 结束日期单选（2-长期默认 / 0-按日期；仅每天模式显示；
-           指定日期强制末日结束、按打卡间隔默认长期不结束，均不显示） -->
-      <view v-if="form.repeatType === 0" class="plan-form__field">
-        <text class="plan-form__label">{{ $t('plan.endMode') }}</text>
-        <view class="plan-form__mode-row">
-          <view class="plan-form__mode-item" @click="form.endMode = 2">
-            <view class="plan-form__radio" :class="{ 'plan-form__radio--checked': form.endMode === 2 }">
-              <view v-if="form.endMode === 2" class="plan-form__radio-dot"></view>
-            </view>
-            <text class="plan-form__mode-text">{{ $t('plan.endModeForever') }}</text>
-          </view>
-          <view class="plan-form__mode-item" @click="form.endMode = 0">
-            <view class="plan-form__radio" :class="{ 'plan-form__radio--checked': form.endMode === 0 }">
-              <view v-if="form.endMode === 0" class="plan-form__radio-dot"></view>
-            </view>
-            <text class="plan-form__mode-text">{{ $t('plan.endModeDate') }}</text>
-          </view>
+    <!-- 结束方式（独立纯色段卡，仅每天模式显示；2-长期默认 / 0-按日期；
+         指定日期强制末日结束、按打卡间隔默认长期不结束，均不显示） -->
+    <view v-if="form.repeatType === 0" class="plan-form__section">
+      <text class="plan-form__label">{{ $t('plan.endMode') }}</text>
+      <view class="plan-form__opt-row plan-form__opt-row--equal">
+        <view
+          v-for="m in [{ value: 2, key: 'plan.endModeForever' }, { value: 0, key: 'plan.endModeDate' }]"
+          :key="m.value"
+          class="plan-form__opt"
+          :class="{ 'plan-form__opt--active': form.endMode === m.value }"
+          @click="form.endMode = m.value"
+        >
+          <text class="plan-form__opt-text">{{ $t(m.key) }}</text>
         </view>
       </view>
     </view>
 
-    <!-- 提醒时间（多时间控件，每个时间点独立的提醒次数/间隔配置） -->
-    <view class="plan-form__field">
+    <!-- 提醒时间（独立纯色段卡，多时间控件，每个时间点独立的提醒次数/间隔配置） -->
+    <view class="plan-form__section">
       <view class="plan-form__time-label-row">
         <text class="plan-form__label">{{ $t('plan.time') }}</text>
-        <view class="plan-form__add-time" @click="handleAddTime">
-          <image class="plan-form__add-time-icon" :src="jiaShijian" mode="aspectFit" />
-          <text class="plan-form__add-time-text">{{ $t('plan.addTime') }}</text>
+        <view class="plan-form__add-btn" @click="handleAddTime">
+          <text class="plan-form__add-btn-plus">+</text>
+          <text class="plan-form__add-btn-text">{{ $t('plan.addTime') }}</text>
         </view>
       </view>
       <view
@@ -193,7 +179,7 @@
             <image class="plan-form__time-delete-icon" :src="shanchuIcon" mode="aspectFit" />
           </view>
         </view>
-        <!-- 提醒次数（前置次级标签「提醒次数」+ 1/2/3 chips，3=默认三段式）+ 自定义间隔（count=2 时显示） -->
+        <!-- 提醒次数（前置次级标签「提醒次数」+ 1/2/3 按钮，3=默认三段式）+ 自定义间隔（count=2 时显示） -->
         <view class="plan-form__followup-row">
           <view class="plan-form__followup-left">
             <text class="plan-form__label-sub">{{ $t('plan.reminderCount') }}</text>
@@ -201,10 +187,10 @@
               <view
                 v-for="n in 3"
                 :key="n"
-                class="plan-form__followup-chip"
-                :class="{ 'plan-form__followup-chip--active': tItem.followupCount === n }"
+                class="plan-form__opt plan-form__opt--sm"
+                :class="{ 'plan-form__opt--active': tItem.followupCount === n }"
                 @click="setFollowupCount(idx, n)"
-              >{{ n }}</view>
+              ><text class="plan-form__opt-text">{{ n }}</text></view>
             </view>
           </view>
           <picker
@@ -224,41 +210,37 @@
       </view>
     </view>
 
-    <!-- 优先级单选框（0-3，数字越小优先级越高，默认3；括号说明不加粗） -->
-    <view class="plan-form__field">
+    <!-- 优先级按钮（0-3，数字越小优先级越高，默认3；括号说明不加粗） -->
+    <view class="plan-form__section">
       <view class="plan-form__label-row">
         <text class="plan-form__label">{{ $t('plan.priority') }}</text>
         <text class="plan-form__label-hint">{{ $t('plan.priorityHint') }}</text>
       </view>
-      <view class="plan-form__priority-row">
+      <view class="plan-form__opt-row plan-form__opt-row--equal">
         <view
           v-for="n in 4"
           :key="n - 1"
-          class="plan-form__priority-item"
+          class="plan-form__opt"
+          :class="{ 'plan-form__opt--active': form.priority === n - 1 }"
           @click="form.priority = n - 1"
         >
-          <view class="plan-form__radio" :class="{ 'plan-form__radio--checked': form.priority === n - 1 }">
-            <view v-if="form.priority === n - 1" class="plan-form__radio-dot"></view>
-          </view>
-          <text class="plan-form__priority-text">{{ n - 1 }}</text>
+          <text class="plan-form__opt-text">{{ n - 1 }}</text>
         </view>
       </view>
     </view>
 
-    <!-- 通知方式（从数据库动态加载） -->
-    <view class="plan-form__field">
+    <!-- 通知方式（独立纯色段卡，从数据库动态加载，多选按钮） -->
+    <view class="plan-form__section">
       <text class="plan-form__label">{{ $t('plan.channel') }}</text>
-      <view class="plan-form__notify-row" v-if="availableChannels.length > 0">
+      <view class="plan-form__opt-row" v-if="availableChannels.length > 0">
         <view
-          v-for="ch in availableChannels"
+          v-for="ch in sortedChannels"
           :key="ch.id"
-          class="plan-form__notify-item"
+          class="plan-form__opt"
+          :class="{ 'plan-form__opt--active': selectedChannelIds.includes(ch.id) }"
           @click="toggleChannel(ch.id)"
         >
-          <view class="plan-form__checkbox" :class="{ 'plan-form__checkbox--checked': selectedChannelIds.includes(ch.id) }">
-            <view v-if="selectedChannelIds.includes(ch.id)" class="plan-form__checkmark"></view>
-          </view>
-          <text class="plan-form__notify-text">{{ ch.channel_type }}</text>
+          <text class="plan-form__opt-text">{{ ch.channel_type }}</text>
         </view>
       </view>
       <view v-else class="plan-form__notify-empty">
@@ -266,34 +248,24 @@
       </view>
     </view>
 
-    <!-- 任务状态（单选框：进行中/暂停/已结束，对应 1/2/0） -->
-    <view class="plan-form__field">
+    <!-- 任务状态（按钮：进行中/暂停/已结束，对应 1/2/0） -->
+    <view class="plan-form__section">
       <text class="plan-form__label">{{ $t('plan.status') }}</text>
-      <view class="plan-form__status-row">
-        <view class="plan-form__status-item" @click="form.status = 1">
-          <view class="plan-form__radio" :class="{ 'plan-form__radio--checked': form.status === 1 }">
-            <view v-if="form.status === 1" class="plan-form__radio-dot"></view>
-          </view>
-          <text class="plan-form__status-text">{{ $t('plan.statusActive') }}</text>
-        </view>
-        <view class="plan-form__status-item" @click="form.status = 2">
-          <view class="plan-form__radio" :class="{ 'plan-form__radio--checked': form.status === 2 }">
-            <view v-if="form.status === 2" class="plan-form__radio-dot"></view>
-          </view>
-          <text class="plan-form__status-text">{{ $t('plan.statusPaused') }}</text>
-        </view>
-        <view class="plan-form__status-item" @click="form.status = 0">
-          <view class="plan-form__radio" :class="{ 'plan-form__radio--checked': form.status === 0 }">
-            <view v-if="form.status === 0" class="plan-form__radio-dot"></view>
-          </view>
-          <text class="plan-form__status-text">{{ $t('plan.statusEnded') }}</text>
+      <view class="plan-form__opt-row plan-form__opt-row--equal">
+        <view
+          v-for="m in [{ value: 1, key: 'plan.statusActive' }, { value: 2, key: 'plan.statusPaused' }, { value: 0, key: 'plan.statusEnded' }]"
+          :key="m.value"
+          class="plan-form__opt"
+          :class="{ 'plan-form__opt--active': form.status === m.value }"
+          @click="form.status = m.value"
+        >
+          <text class="plan-form__opt-text">{{ $t(m.key) }}</text>
         </view>
       </view>
     </view>
 
     <!-- 保存/更新按钮 -->
     <view class="plan-form__save" @click="handleSubmit">
-      <image class="plan-form__save-icon" :src="baocunJihuaIcon" mode="aspectFit" />
       <text class="plan-form__save-text">{{ isEdit ? $t('plan.update') : $t('plan.save') }}</text>
     </view>
   </view>
@@ -319,9 +291,13 @@
  *  - 起始日期（仅每天模式显示；新建默认当天；end_mode=0 显示起止双控件 + 90天/365天快捷）
  *  - 结束日期（仅每天模式显示：2-长期【置首且新建默认选中】/0-按日期）
  *  - 提醒时间（每个时间点独立配置提醒次数 1/2/3 与自定义等间隔 5-60 分钟；
- *    新增时间行默认预填当前时间；次数 chips 前置次级「提醒次数」标签 label-sub 不加粗小一号）
+ *    新增时间行默认预填当前时间；次数按钮前置次级「提醒次数」标签 label-sub 不加粗小一号）
  *  - 优先级（0-3，括号说明不加粗）、通知方式、任务状态
- *  - 各字段标题加粗加大（plan-form__label 32rpx/600）使表单段明显区分；
+ *  - 布局与样式：分段纯色卡片结构——每个字段一张 plan-form__section 品牌极浅绿纯底卡
+ *    （无描边、大圆角、宽松内距），单选/多选一律按钮化（plan-form__opt 胶囊按钮，
+ *    选中态品牌亮绿纯色填充 + 品牌深色文字，green 主题即 #9fe870），输入框/选择面
+ *    纯色无边框，全局不使用描边控件；添加按钮与保存按钮同款主品牌绿底反色文字
+ *  - 字段标题加粗加大（plan-form__label 32rpx/600）使表单段明显区分；
  *    次级标题 label-sub（28rpx/400）
  *  - H5 端鼠标悬停输入框时 placeholder 变淡（CSS :hover，与聚焦变淡一致）
  *
@@ -335,16 +311,9 @@
 import { reactive, ref, computed, watch } from 'vue'
 import { usePlaceholder } from '../composables/usePlaceholder'
 import { useInputLimit } from '../composables/useInputLimit'
-import { useThemeIcon } from '../composables/useThemeIcon'
 import { useLanguageStore } from '../store/modules/language'
 import { t } from '../locale'
-import jiaShijianIcon from '../assets/images/jia_shijian.png'
 import shanchuIcon from '../assets/images/shanchu.png'
-import baocunJihuaIcon from '../assets/images/baocun_jihua.png'
-
-// 图标按当前主题换色（green 用原图，其余主题用 static/theme-icons 产物）
-// shanchu（删除红）/baocun_jihua（白色）不参与换色，保持原引用
-const jiaShijian = useThemeIcon('jia_shijian.png', jiaShijianIcon)
 
 const props = defineProps({
   /** 编辑时传入计划对象（null=新建模式）；父级通过 :key 重建实例实现重置 */
@@ -453,6 +422,15 @@ watch(() => form.status, (v) => {
 const selectedChannelIds = ref([])
 // 渠道默认勾选初始化标志（仅首次拿到渠道列表时初始化，后续列表刷新不打断用户手动勾选）
 let channelsInited = false
+
+// 通知方式选项排序：站内信固定第一位，其余渠道保持后端返回顺序
+const sortedChannels = computed(() => {
+  const list = props.availableChannels || []
+  return [
+    ...list.filter(c => c.channel_type === '站内信'),
+    ...list.filter(c => c.channel_type !== '站内信')
+  ]
+})
 
 // 渠道默认勾选：新建=勾选站内信；编辑=保留计划关联的有效渠道 + 站内信
 watch(() => props.availableChannels, (list) => {
@@ -686,11 +664,13 @@ function handleSubmit() {
  * 转 rpx：width/height/padding/margin/gap/font-size/line-height/border-radius/定位偏移
  * 保留 px：1px 边框、box-shadow 偏移/模糊、9999px、百分比、vh、z-index
  * 平板/折叠屏断点：≥768px 锁定关键尺寸为 px，避免 rpx 过度放大
+ * 样式结构：分段纯色卡片（plan-form__section 浅色纯底、无描边）+ 按钮化选项
+ * （plan-form__opt 胶囊按钮，选中态品牌色纯色填充），输入框/选择面纯色无边框
  * ========================================================================== */
 .plan-form {
   display: flex;
   flex-direction: column;
-  gap: 32rpx;
+  gap: 24rpx;
 }
 
 .plan-form__heading {
@@ -699,12 +679,18 @@ function handleSubmit() {
   line-height: 48rpx;
   font-weight: 600;
   padding-bottom: 16rpx;
+  text-align: center;
 }
 
-.plan-form__field {
+/* 分段纯色卡片：每个字段一张品牌极浅绿纯底卡（无描边、大圆角、宽松内距），拉开表单节奏 */
+.plan-form__section {
   display: flex;
   flex-direction: column;
-  gap: 8rpx;
+  gap: 20rpx;
+  padding: 32rpx;
+  box-sizing: border-box;
+  border-radius: 24rpx;
+  background: var(--color-brand-bg-light);
 }
 
 /* 字段标题：加粗加大（32rpx/600），使各表单段明显区分 */
@@ -731,7 +717,7 @@ function handleSubmit() {
 }
 
 /* 次级标题：比主标题小一号且不加粗（28rpx/400），用于隶属主字段的子项标题
- * （目标打卡次数、提醒次数） */
+ * （提醒次数、指定日期清单标题） */
 .plan-form__label-sub {
   color: var(--color-text-secondary);
   font-size: 28rpx;
@@ -739,12 +725,12 @@ function handleSubmit() {
   font-weight: 400;
 }
 
-/* 次级字段容器：隶属主字段的子项（如目标打卡次数隶属起始日期块） */
+/* 次级字段容器：隶属主字段的子项（指定日期清单、间隔档位，处于段卡内部） */
 .plan-form__subfield {
   display: flex;
   flex-direction: column;
-  gap: 8rpx;
-  padding-top: 24rpx;
+  gap: 16rpx;
+  padding-top: 8rpx;
 }
 
 /* H5 端鼠标悬停输入框时 placeholder 变淡（与聚焦变淡行为一致；
@@ -761,17 +747,16 @@ function handleSubmit() {
   font-size: 32rpx;
 }
 
+/* 输入框：纯色底无边框，在浅色段卡上形成清晰层次 */
 .plan-form__input {
-  height: 82rpx;
-  /* padding 0 12px + line-height 41px：使 input 文本垂直居中（参考 notification.vue 邮件输入框实现） */
+  height: 88rpx;
   padding: 0 24rpx;
   box-sizing: border-box;
-  background: var(--color-card-bg-alt);
-  border-radius: 12rpx;
-  box-shadow: inset 0 0 0 1px var(--color-border);
+  background: var(--color-card-bg);
+  border-radius: 16rpx;
   color: var(--color-text-primary);
   font-size: 32rpx;
-  line-height: 82rpx;
+  line-height: 88rpx;
 }
 
 /* 字符限制提示文字 */
@@ -788,50 +773,98 @@ function handleSubmit() {
   height: 176rpx;
   padding: 16rpx 24rpx;
   box-sizing: border-box;
-  background: var(--color-card-bg-alt);
-  border-radius: 12rpx;
-  box-shadow: inset 0 0 0 1px var(--color-border);
+  background: var(--color-card-bg);
+  border-radius: 16rpx;
   color: var(--color-text-primary);
   font-size: 32rpx;
   line-height: 48rpx;
 }
 
-/* ===== 起始日期 + 结束日期 + 重复合并块（1px 边框包裹，同属计划生效时间定义） ===== */
-.plan-form__group {
-  display: flex;
-  flex-direction: column;
-  gap: 32rpx;
-  padding: 24rpx;
-  box-sizing: border-box;
-  border-radius: 12rpx;
-  box-shadow: inset 0 0 0 1px var(--color-border);
-}
-
-/* 结束方式单选 */
-.plan-form__mode-row {
+/* ===== 选项按钮体系：胶囊按钮取代小圆点 radio / 复选框 ===== */
+/* 按钮行：自适应宽度换行布局（间隔档位、时长快捷、通知方式等） */
+.plan-form__opt-row {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 40rpx;
-  padding-top: 8rpx;
+  gap: 16rpx;
   flex-wrap: wrap;
 }
 
-.plan-form__mode-item {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 14rpx;
+/* 等宽按钮行：子项平分剩余宽度（频率/结束方式/优先级/任务状态单选组） */
+.plan-form__opt-row--equal .plan-form__opt {
+  flex: 1;
 }
 
-.plan-form__mode-text {
+.plan-form__opt {
+  height: 76rpx;
+  padding: 0 28rpx;
+  box-sizing: border-box;
+  border-radius: 9999px;
+  background: var(--color-card-bg);
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+
+/* 选中态：品牌亮绿纯色填充 + 品牌深绿文字（green 主题即 #9fe870，随主题联动） */
+.plan-form__opt--active {
+  background: var(--color-brand-bg);
+}
+
+.plan-form__opt-text {
   color: var(--color-text-primary);
   font-size: 28rpx;
   line-height: 40rpx;
   font-weight: 400;
 }
 
-/* 日期选择器 */
+.plan-form__opt--active .plan-form__opt-text {
+  color: var(--color-brand-dark);
+  font-weight: 500;
+}
+
+/* 紧凑按钮：间隔档位/提醒次数/时长快捷/日期清单等快捷 chips */
+.plan-form__opt--sm {
+  height: 60rpx;
+  padding: 0 24rpx;
+}
+
+.plan-form__opt--sm .plan-form__opt-text {
+  font-size: 26rpx;
+  line-height: 36rpx;
+}
+
+/* 添加按钮（添加时间 / 添加指定日期）：与保存按钮同款主品牌绿纯底 + 反色文字 */
+.plan-form__add-btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8rpx;
+  height: 64rpx;
+  padding: 0 28rpx;
+  box-sizing: border-box;
+  border-radius: 9999px;
+  background: var(--color-brand);
+  flex-shrink: 0;
+}
+
+/* 加号符号（文字字符实现，替代 PNG 图标，随文字反白） */
+.plan-form__add-btn-plus {
+  color: var(--color-text-inverse);
+  font-size: 32rpx;
+  line-height: 36rpx;
+  font-weight: 500;
+}
+
+.plan-form__add-btn-text {
+  color: var(--color-text-inverse);
+  font-size: 26rpx;
+  line-height: 36rpx;
+  font-weight: 500;
+}
+
+/* ===== 日期选择（起始/结束日期） ===== */
 .plan-form__date-range {
   display: flex;
   flex-direction: row;
@@ -854,12 +887,11 @@ function handleSubmit() {
 
 .plan-form__picker-display {
   flex: 1;
-  height: 82rpx;
-  padding: 20rpx 24rpx;
+  height: 88rpx;
+  padding: 0 24rpx;
   box-sizing: border-box;
-  background: var(--color-card-bg-alt);
-  border-radius: 12rpx;
-  box-shadow: inset 0 0 0 1px var(--color-border);
+  background: var(--color-card-bg);
+  border-radius: 16rpx;
   display: flex;
   align-items: center;
 }
@@ -877,32 +909,7 @@ function handleSubmit() {
   color: var(--color-text-tertiary);
 }
 
-/* 时长快捷 chips（90天/365天） */
-.plan-form__duration-row {
-  display: flex;
-  flex-direction: row;
-  gap: 16rpx;
-  padding-top: 8rpx;
-}
-
-.plan-form__duration-chip {
-  padding: 8rpx 24rpx;
-  border-radius: 9999px;
-  background: var(--color-card-bg-alt);
-  box-shadow: inset 0 0 0 1px var(--color-border);
-  color: var(--color-text-primary);
-  font-size: 24rpx;
-  line-height: 32rpx;
-  font-weight: 400;
-}
-
-.plan-form__duration-chip--active {
-  background: var(--color-brand);
-  box-shadow: inset 0 0 0 1px var(--color-brand);
-  color: var(--color-text-inverse);
-}
-
-/* 指定日期子配置：标题行（说明 + 添加按钮）与日期 chips */
+/* 指定日期子配置：标题行（说明 + 添加按钮）与日期按钮 chips */
 .plan-form__date-list-head {
   display: flex;
   flex-direction: row;
@@ -916,37 +923,29 @@ function handleSubmit() {
   flex-direction: row;
   flex-wrap: wrap;
   gap: 12rpx;
-  padding-top: 8rpx;
 }
 
-.plan-form__repeat-date-chip {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
+/* 日期清单 chip：复用按钮体系，内部文本 + 删除符 */
+.plan-form__date-chip {
   gap: 8rpx;
-  padding: 8rpx 16rpx;
-  box-sizing: border-box;
-  border-radius: 9999px;
-  background: var(--color-card-bg-alt);
-  box-shadow: inset 0 0 0 1px var(--color-border);
 }
 
 .plan-form__repeat-date-text {
   color: var(--color-text-primary);
-  font-size: 24rpx;
-  line-height: 32rpx;
+  font-size: 26rpx;
+  line-height: 36rpx;
   font-weight: 400;
 }
 
 .plan-form__repeat-date-remove {
   color: var(--color-text-tertiary);
   font-size: 28rpx;
-  line-height: 32rpx;
+  line-height: 36rpx;
 }
 
-/* 按打卡间隔自定义输入框：与档位 chips 留出间距 */
+/* 按打卡间隔自定义输入框：与档位按钮行留出间距 */
 .plan-form__input--interval {
-  margin-top: 8rpx;
+  margin-top: 4rpx;
 }
 
 /* ===== 提醒时间 ===== */
@@ -957,34 +956,15 @@ function handleSubmit() {
   align-items: center;
 }
 
-.plan-form__add-time {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8rpx;
-}
-
-.plan-form__add-time-icon {
-  width: 28rpx;
-  height: 28rpx;
-  display: block;
-}
-
-.plan-form__add-time-text {
-  color: var(--color-brand);
-  font-size: 28rpx;
-  line-height: 40rpx;
-  font-weight: 500;
-}
-
+/* 单个时间点纯色小卡（白底，与浅色段卡形成层次） */
 .plan-form__time-block {
   display: flex;
   flex-direction: column;
-  gap: 12rpx;
-  padding: 16rpx;
+  gap: 16rpx;
+  padding: 24rpx;
   box-sizing: border-box;
-  border-radius: 12rpx;
-  box-shadow: inset 0 0 0 1px var(--color-border);
+  border-radius: 20rpx;
+  background: var(--color-card-bg);
 }
 
 .plan-form__time-row {
@@ -992,7 +972,7 @@ function handleSubmit() {
   flex-direction: row;
   align-items: center;
   gap: 16rpx;
-  height: 82rpx;
+  height: 80rpx;
 }
 
 /* picker 标签本身设置 width: 50%，确保时间控件宽度为卡片内容区宽度的50% */
@@ -1002,12 +982,11 @@ function handleSubmit() {
 
 .plan-form__time-picker-display {
   width: 100%;
-  height: 82rpx;
-  padding: 20rpx 24rpx;
+  height: 80rpx;
+  padding: 0 24rpx;
   box-sizing: border-box;
-  background: var(--color-card-bg-alt);
-  border-radius: 12rpx;
-  box-shadow: inset 0 0 0 1px var(--color-border);
+  background: var(--color-brand-bg-light);
+  border-radius: 16rpx;
   display: flex;
   align-items: center;
 }
@@ -1024,7 +1003,7 @@ function handleSubmit() {
 
 .plan-form__time-delete {
   width: 64rpx;
-  height: 82rpx;
+  height: 80rpx;
   display: flex;
   flex-direction: row;
   justify-content: center;
@@ -1038,7 +1017,7 @@ function handleSubmit() {
   display: block;
 }
 
-/* 提醒次数 chips（1/2/3）+ 自定义间隔 picker */
+/* 提醒次数按钮组（1/2/3）+ 自定义间隔 picker */
 .plan-form__followup-row {
   display: flex;
   flex-direction: row;
@@ -1048,7 +1027,7 @@ function handleSubmit() {
   flex-wrap: wrap;
 }
 
-/* 提醒次数左组：次级「提醒次数」标签 + 次数 chips */
+/* 提醒次数左组：次级「提醒次数」标签 + 次数按钮 */
 .plan-form__followup-left {
   display: flex;
   flex-direction: row;
@@ -1063,46 +1042,24 @@ function handleSubmit() {
   gap: 12rpx;
 }
 
-.plan-form__followup-chip {
-  min-width: 56rpx;
-  height: 56rpx;
-  padding: 0 8rpx;
-  box-sizing: border-box;
-  border-radius: 9999px;
-  background: var(--color-card-bg-alt);
-  box-shadow: inset 0 0 0 1px var(--color-border);
-  color: var(--color-text-primary);
-  font-size: 24rpx;
-  line-height: 56rpx;
-  font-weight: 400;
-  text-align: center;
-}
-
-.plan-form__followup-chip--active {
-  background: var(--color-brand);
-  box-shadow: inset 0 0 0 1px var(--color-brand);
-  color: var(--color-text-inverse);
-}
-
 .plan-form__interval-picker {
   flex-shrink: 0;
 }
 
 .plan-form__interval-display {
-  height: 56rpx;
+  height: 60rpx;
   padding: 0 24rpx;
   box-sizing: border-box;
   border-radius: 9999px;
-  background: var(--color-card-bg-alt);
-  box-shadow: inset 0 0 0 1px var(--color-border);
+  background: var(--color-brand-bg-light);
   display: flex;
   align-items: center;
 }
 
 .plan-form__interval-text {
   color: var(--color-text-primary);
-  font-size: 24rpx;
-  line-height: 32rpx;
+  font-size: 26rpx;
+  line-height: 36rpx;
   font-weight: 400;
 }
 
@@ -1113,81 +1070,9 @@ function handleSubmit() {
   font-weight: 400;
 }
 
-/* ===== 优先级单选框（0-3） ===== */
-.plan-form__priority-row {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 20rpx;
-  padding-top: 8rpx;
-  flex-wrap: wrap;
-}
-
-.plan-form__priority-item {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8rpx;
-}
-
-.plan-form__priority-text {
-  color: var(--color-text-primary);
-  font-size: 28rpx;
-  line-height: 40rpx;
-  font-weight: 400;
-}
-
-/* ===== 通知方式 ===== */
-.plan-form__notify-row {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 62rpx;
-  padding-top: 8rpx;
-  flex-wrap: wrap;
-}
-
-.plan-form__notify-item {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 14rpx;
-}
-
-.plan-form__checkbox {
-  width: 40rpx;
-  height: 40rpx;
-  border-radius: 12rpx;
-  background: var(--color-card-bg);
-  box-shadow: inset 0 0 0 1px var(--color-border);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  box-sizing: border-box;
-}
-
-.plan-form__checkbox--checked {
-  background: var(--color-brand);
-  box-shadow: inset 0 0 0 1px var(--color-brand);
-}
-
-.plan-form__checkmark {
-  width: 12rpx;
-  height: 20rpx;
-  border-right: 2px solid var(--color-text-inverse);
-  border-bottom: 2px solid var(--color-text-inverse);
-  transform: rotate(45deg) translate(-1px, -1px);
-}
-
-.plan-form__notify-text {
-  color: var(--color-text-primary);
-  font-size: 32rpx;
-  line-height: 48rpx;
-  font-weight: 400;
-}
-
+/* ===== 通知方式空态 ===== */
 .plan-form__notify-empty {
-  padding-top: 8rpx;
+  padding-top: 4rpx;
 }
 
 .plan-form__notify-empty-text {
@@ -1196,73 +1081,18 @@ function handleSubmit() {
   line-height: 40rpx;
 }
 
-/* ===== 任务状态单选框 ===== */
-.plan-form__status-row {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 48rpx;
-  padding-top: 8rpx;
-}
-
-.plan-form__status-item {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 14rpx;
-}
-
-.plan-form__radio {
-  width: 40rpx;
-  height: 40rpx;
-  border-radius: 50%;
-  background: var(--color-card-bg);
-  box-shadow: inset 0 0 0 1px var(--color-border);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  box-sizing: border-box;
-}
-
-.plan-form__radio--checked {
-  background: var(--color-brand);
-  box-shadow: inset 0 0 0 1px var(--color-brand);
-}
-
-.plan-form__radio-dot {
-  width: 16rpx;
-  height: 16rpx;
-  border-radius: 50%;
-  background: var(--color-card-bg);
-}
-
-.plan-form__status-text {
-  color: var(--color-text-primary);
-  font-size: 32rpx;
-  line-height: 48rpx;
-  font-weight: 400;
-}
-
 /* ===== 保存按钮 ===== */
 .plan-form__save {
   margin-top: 32rpx;
   height: 96rpx;
-  padding: 24rpx 0;
   box-sizing: border-box;
   border-radius: 9999px;
   background: var(--color-brand);
-  box-shadow: var(--shadow-popup);
   display: flex;
   flex-direction: row;
   justify-content: center;
   align-items: center;
   gap: 16rpx;
-}
-
-.plan-form__save-icon {
-  width: 40rpx;
-  height: 40rpx;
-  display: block;
 }
 
 .plan-form__save-text {
@@ -1277,15 +1107,17 @@ function handleSubmit() {
  */
 @media screen and (min-width: 768px) {
   .plan-form {
-    gap: 16px;
+    gap: 12px;
   }
   .plan-form__heading {
     font-size: 18px;
     line-height: 24px;
     padding-bottom: 8px;
   }
-  .plan-form__field {
-    gap: 4px;
+  .plan-form__section {
+    gap: 10px;
+    padding: 16px;
+    border-radius: 12px;
   }
   .plan-form__label {
     font-size: 16px;
@@ -1303,18 +1135,18 @@ function handleSubmit() {
     line-height: 20px;
   }
   .plan-form__subfield {
-    gap: 4px;
-    padding-top: 12px;
+    gap: 8px;
+    padding-top: 4px;
   }
   .plan-form__placeholder {
     font-size: 16px;
   }
   .plan-form__input {
-    height: 41px;
+    height: 44px;
     padding: 0 12px;
-    border-radius: 6px;
+    border-radius: 8px;
     font-size: 16px;
-    line-height: 41px;
+    line-height: 44px;
   }
   .plan-form__limit-text {
     font-size: 12px;
@@ -1324,27 +1156,45 @@ function handleSubmit() {
   .plan-form__textarea {
     height: 88px;
     padding: 8px 12px;
-    border-radius: 6px;
+    border-radius: 8px;
     font-size: 16px;
     line-height: 24px;
   }
-  /* 起始日期 + 结束日期 + 重复合并块 */
-  .plan-form__group {
-    gap: 16px;
-    padding: 12px;
-    border-radius: 6px;
+  /* 选项按钮 */
+  .plan-form__opt-row {
+    gap: 8px;
   }
-  .plan-form__mode-row {
-    gap: 20px;
-    padding-top: 4px;
+  .plan-form__opt {
+    height: 38px;
+    padding: 0 14px;
   }
-  .plan-form__mode-item {
-    gap: 7px;
-  }
-  .plan-form__mode-text {
+  .plan-form__opt-text {
     font-size: 14px;
     line-height: 20px;
   }
+  .plan-form__opt--sm {
+    height: 30px;
+    padding: 0 12px;
+  }
+  .plan-form__opt--sm .plan-form__opt-text {
+    font-size: 13px;
+    line-height: 18px;
+  }
+  /* 添加按钮 */
+  .plan-form__add-btn {
+    gap: 4px;
+    height: 32px;
+    padding: 0 14px;
+  }
+  .plan-form__add-btn-plus {
+    font-size: 16px;
+    line-height: 18px;
+  }
+  .plan-form__add-btn-text {
+    font-size: 13px;
+    line-height: 18px;
+  }
+  /* 日期选择 */
   .plan-form__date-range {
     gap: 8px;
   }
@@ -1353,22 +1203,13 @@ function handleSubmit() {
     line-height: 20px;
   }
   .plan-form__picker-display {
-    height: 41px;
-    padding: 10px 12px;
-    border-radius: 6px;
+    height: 44px;
+    padding: 0 12px;
+    border-radius: 8px;
   }
   .plan-form__picker-text {
     font-size: 16px;
     line-height: 21px;
-  }
-  .plan-form__duration-row {
-    gap: 8px;
-    padding-top: 4px;
-  }
-  .plan-form__duration-chip {
-    padding: 4px 12px;
-    font-size: 12px;
-    line-height: 16px;
   }
   /* 指定日期子配置 */
   .plan-form__date-list-head {
@@ -1376,48 +1217,35 @@ function handleSubmit() {
   }
   .plan-form__repeat-dates {
     gap: 6px;
-    padding-top: 4px;
   }
-  .plan-form__repeat-date-chip {
+  .plan-form__date-chip {
     gap: 4px;
-    padding: 4px 8px;
   }
   .plan-form__repeat-date-text {
-    font-size: 12px;
-    line-height: 16px;
+    font-size: 13px;
+    line-height: 18px;
   }
   .plan-form__repeat-date-remove {
     font-size: 14px;
-    line-height: 16px;
+    line-height: 18px;
   }
   .plan-form__input--interval {
-    margin-top: 4px;
+    margin-top: 2px;
   }
   /* 提醒时间 */
-  .plan-form__add-time {
-    gap: 4px;
-  }
-  .plan-form__add-time-icon {
-    width: 14px;
-    height: 14px;
-  }
-  .plan-form__add-time-text {
-    font-size: 14px;
-    line-height: 20px;
-  }
   .plan-form__time-block {
-    gap: 6px;
-    padding: 8px;
-    border-radius: 6px;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 10px;
   }
   .plan-form__time-row {
     gap: 8px;
-    height: 41px;
+    height: 40px;
   }
   .plan-form__time-picker-display {
-    height: 41px;
-    padding: 10px 12px;
-    border-radius: 6px;
+    height: 40px;
+    padding: 0 12px;
+    border-radius: 8px;
   }
   .plan-form__time-picker-text {
     font-size: 16px;
@@ -1425,7 +1253,7 @@ function handleSubmit() {
   }
   .plan-form__time-delete {
     width: 32px;
-    height: 41px;
+    height: 40px;
   }
   .plan-form__time-delete-icon {
     width: 16px;
@@ -1440,95 +1268,31 @@ function handleSubmit() {
   .plan-form__followup-chips {
     gap: 6px;
   }
-  .plan-form__followup-chip {
-    min-width: 28px;
-    height: 28px;
-    padding: 0 4px;
-    font-size: 12px;
-    line-height: 28px;
-  }
   .plan-form__interval-display {
-    height: 28px;
+    height: 30px;
     padding: 0 12px;
   }
   .plan-form__interval-text {
-    font-size: 12px;
-    line-height: 16px;
+    font-size: 13px;
+    line-height: 18px;
   }
   .plan-form__followup-desc {
     font-size: 12px;
     line-height: 16px;
   }
-  /* 优先级单选框 */
-  .plan-form__priority-row {
-    gap: 10px;
-    padding-top: 4px;
-  }
-  .plan-form__priority-item {
-    gap: 4px;
-  }
-  .plan-form__priority-text {
-    font-size: 14px;
-    line-height: 20px;
-  }
-  /* 通知方式 */
-  .plan-form__notify-row {
-    gap: 31px;
-    padding-top: 4px;
-  }
-  .plan-form__notify-item {
-    gap: 7px;
-  }
-  .plan-form__checkbox {
-    width: 20px;
-    height: 20px;
-    border-radius: 6px;
-  }
-  .plan-form__checkmark {
-    width: 6px;
-    height: 10px;
-  }
-  .plan-form__notify-text {
-    font-size: 16px;
-    line-height: 24px;
-  }
+  /* 通知方式空态 */
   .plan-form__notify-empty {
-    padding-top: 4px;
+    padding-top: 2px;
   }
   .plan-form__notify-empty-text {
     font-size: 14px;
     line-height: 20px;
   }
-  /* 任务状态单选框 */
-  .plan-form__status-row {
-    gap: 24px;
-    padding-top: 4px;
-  }
-  .plan-form__status-item {
-    gap: 7px;
-  }
-  .plan-form__radio {
-    width: 20px;
-    height: 20px;
-  }
-  .plan-form__radio-dot {
-    width: 8px;
-    height: 8px;
-  }
-  .plan-form__status-text {
-    font-size: 16px;
-    line-height: 24px;
-  }
   /* 保存按钮 */
   .plan-form__save {
     margin-top: 16px;
     height: 48px;
-    padding: 12px 0;
     gap: 8px;
-  }
-  .plan-form__save-icon {
-    width: 20px;
-    height: 20px;
   }
   .plan-form__save-text {
     font-size: 16px;

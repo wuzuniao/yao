@@ -1,8 +1,9 @@
 <template>
   <view :data-theme="themeKey" class="pay-page">
-    <!-- 返回按钮：定位规则与 BackButton 组件一致；图标为 fanhui.png 保形换色浅色版，适配固定近黑背景 -->
+    <!-- 返回按钮：定位规则与 BackButton 组件一致；内联 SVG 矢量箭头（与 BackButton 同形），
+         颜色取 --color-pay-accent 亮绿适配固定近黑背景（即原 fanhui_light.png 的色值） -->
     <view class="pay-page__back" :style="{ top: backTop }" @click="goBack">
-      <image class="pay-page__back-icon" :src="fanhuiLight" mode="aspectFit" />
+      <view class="pay-page__back-icon"></view>
     </view>
 
     <!-- 主内容：标题区 / 权益卡 / 价格区（垂直居中于剩余空间） -->
@@ -58,13 +59,13 @@
  *    引导卡片仅对已登录的普通用户展示，微信小程序端任何情况下都不显示卡片与本页
  *    （pages.json 条件编译不注册本页），安卓/鸿蒙/H5/iOS 端均为法币支付
  *  - 固定深色皮肤：页面颜色全部引用 --color-pay-* 语义令牌，不随主题换肤
- *  - 返回按钮：页面为固定近黑背景、fanhui.png 深绿图标不可辨，使用其保形换色浅色版
- *    fanhui_light.png（#acf67c），定位规则（状态栏高度驱动）与 BackButton 组件保持一致
+ *  - 返回按钮：页面为固定近黑背景、品牌深绿图标不可辨，使用内联 SVG 矢量箭头
+ *    （与 BackButton 组件同形）+ 固定亮绿 --color-pay-accent（即原 fanhui_light.png #acf67c），
+ *    定位规则（状态栏高度驱动）与 BackButton 组件保持一致
  */
 import { computed } from 'vue'
 import { useShare } from '../../composables/useShare'
 import { t } from '../../locale'
-import fanhuiLight from '../../assets/images/fanhui_light.png'
 
 useShare({ title: t('share.memberPay') })
 
@@ -141,10 +142,21 @@ function goBack() {
 }
 
 /* 浅色返回图标（尺寸与 BackButton 组件图标一致） */
+/* 图标为内联 SVG 矢量箭头（与 BackButton 同形）：mask 取形状，颜色固定取本页
+ * 专属令牌 --color-pay-accent（pay 页为固定深色皮肤，不随主题换肤） */
 .pay-page__back-icon {
   width: 80rpx;
   height: 80rpx;
   display: block;
+  background-color: var(--color-pay-accent);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDQwIDQwIj48cGF0aCBkPSJNMTkuNSAxMi41IDEyLjUgMTkuNWw3IDciIGZpbGw9Im5vbmUiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMi41Ii8+PHBhdGggZD0iTTEyLjUgMTkuNWgxNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyLjUiLz48L3N2Zz4=');
+  mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDQwIDQwIj48cGF0aCBkPSJNMTkuNSAxMi41IDEyLjUgMTkuNWw3IDciIGZpbGw9Im5vbmUiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMi41Ii8+PHBhdGggZD0iTTEyLjUgMTkuNWgxNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyLjUiLz48L3N2Zz4=');
 }
 
 /* ===== 主内容 ===== */

@@ -270,7 +270,7 @@
       <!-- 月粒度：当天打卡详情卡片（点击有打卡记录的日期时显示） -->
       <view v-if="activeTab === 'month' && selectedDayDetail" class="record-page__list">
         <view class="record-page__list-header">
-          <image class="record-page__list-icon" :src="jiluXq" mode="aspectFit" />
+          <view class="record-page__list-icon"></view>
           <text class="record-page__list-title">{{ selectedDateText }}</text>
         </view>
 
@@ -401,14 +401,12 @@ import BottomNav from '../../components/BottomNav.vue'
 import { useUserStore } from '../../store/modules/user'
 import { useLanguageStore } from '../../store/modules/language'
 import { listMonthCheckins, listDayCheckins, getRangeStats } from '../../api/modules/checkin'
-import jiluXqIcon from '../../assets/images/jilu_xq.png'
 import jiluWcIcon from '../../assets/images/jilu_wc.png'
 import { useThemeIcon } from '../../composables/useThemeIcon'
 import { useShare } from '../../composables/useShare'
 import { t, tm } from '../../locale'
 
-// 图标按当前主题换色（green 用原图，其余主题用 static/theme-icons 产物）
-const jiluXq = useThemeIcon('jilu_xq.png', jiluXqIcon)
+// jilu_wc 图标按当前主题换色（green 用原图，其余主题用 static/theme-icons 产物）
 const jiluWc = useThemeIcon('jilu_wc.png', jiluWcIcon)
 
 useShare({ title: t('share.record') })
@@ -1782,10 +1780,22 @@ onShow(() => {
   height: 48rpx;
 }
 
+/* 图标为内联 SVG 矢量日历明细（jilu_xq.png 矢量重绘，形状逐像素对齐原图）：
+ * mask 仅取形状，实际颜色由 background-color 语义令牌决定，
+ * 随主题自动换色且任意分辨率清晰 */
 .record-page__list-icon {
   width: 36rpx;
   height: 40rpx;
   display: block;
+  background-color: var(--color-brand);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxOCIgaGVpZ2h0PSIyMCIgdmlld0JveD0iMCAwIDE4IDIwIj48cGF0aCBmaWxsPSJibGFjayIgZD0iTTMgMGgydjNIM3pNMTMgMGgydjNoLTJ6TTAgMmgxOHYySDB6TTAgNGgydjE1SDB6TTE2IDRoMnYxNWgtMnpNMCAxOGgxOHYySDB6TTAgNmgxOHYySDB6TTQgMTBoMTB2Mkg0ek00IDE0aDd2Mkg0eiIvPjwvc3ZnPg==');
+  mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxOCIgaGVpZ2h0PSIyMCIgdmlld0JveD0iMCAwIDE4IDIwIj48cGF0aCBmaWxsPSJibGFjayIgZD0iTTMgMGgydjNIM3pNMTMgMGgydjNoLTJ6TTAgMmgxOHYySDB6TTAgNGgydjE1SDB6TTE2IDRoMnYxNWgtMnpNMCAxOGgxOHYySDB6TTAgNmgxOHYySDB6TTQgMTBoMTB2Mkg0ek00IDE0aDd2Mkg0eiIvPjwvc3ZnPg==');
 }
 
 .record-page__list-title {

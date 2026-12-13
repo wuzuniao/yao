@@ -1,6 +1,6 @@
 <template>
   <view class="back-button" :style="positionStyle" @click="handleClick">
-    <image class="back-button__icon" :src="backSrc" mode="aspectFit" />
+    <view class="back-button__icon"></view>
   </view>
 </template>
 
@@ -9,7 +9,7 @@
  * BackButton —— 次级页面返回按钮组件
  * --------------------------------------------------------------------------
  * 设计依据：以 NoticeButton.vue 为蓝本，仅替换图标资源与点击行为。
- *   - 图标：fanhui.png
+ *   - 图标：内联 SVG 矢量左箭头（fanhui.png 的矢量重绘版，形状逐像素对齐原图）
  *   - 行为：点击触发 uni.navigateBack()，返回上一页（页面栈为空时回退到首页）
  *
  * 适用范围：所有次级页面（非首页/记录/设置的一级页面）。
@@ -22,11 +22,6 @@
  *   - Vue 3 组件基础：https://cn.vuejs.org/guide/essentials/component-basics.html
  */
 import { computed } from 'vue'
-import { useThemeIcon } from '../composables/useThemeIcon'
-import backIcon from '../assets/images/fanhui.png'
-
-// 图标按当前主题换色（green 用原图，其余主题用 static/theme-icons 产物）
-const backSrc = useThemeIcon('fanhui.png', backIcon)
 
 const props = defineProps({
   // 距顶部偏移：基于设备状态栏高度动态计算，确保各机型顶部留白一致
@@ -85,10 +80,22 @@ function handleClick() {
   justify-content: center;
 }
 
+/* 图标为内联 SVG 矢量箭头（fanhui.png 矢量重绘）：mask 仅取形状，
+ * 实际颜色由 background-color 语义令牌决定，随主题自动换色且任意分辨率清晰；
+ * base64 内的 black 仅作遮罩不参与显示（模式与 BottomNav.vue 一致） */
 .back-button__icon {
   width: 80rpx;
   height: 80rpx;
   display: block;
+  background-color: var(--color-brand);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDQwIDQwIj48cGF0aCBkPSJNMTkuNSAxMi41IDEyLjUgMTkuNWw3IDciIGZpbGw9Im5vbmUiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMi41Ii8+PHBhdGggZD0iTTEyLjUgMTkuNWgxNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyLjUiLz48L3N2Zz4=');
+  mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDQwIDQwIj48cGF0aCBkPSJNMTkuNSAxMi41IDEyLjUgMTkuNWw3IDciIGZpbGw9Im5vbmUiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMi41Ii8+PHBhdGggZD0iTTEyLjUgMTkuNWgxNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyLjUiLz48L3N2Zz4=');
 }
 
 /* ===== 平板/折叠屏断点（≥768px）=====

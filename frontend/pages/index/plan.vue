@@ -9,7 +9,7 @@
 
       <!-- 新建计划入口卡（点击后切换为"新建计划"表单卡，隐藏所有已有计划） -->
       <view class="plan-page__new-entry guide-target-new-plan" v-if="!showForm && !editingPlanId" @click="handleNewEntry">
-        <image class="plan-page__new-entry-icon" :src="jiaJihua" mode="aspectFit" />
+        <view class="plan-page__new-entry-icon"></view>
         <text class="plan-page__new-entry-text">{{ $t('plan.newEntry') }}</text>
       </view>
 
@@ -137,15 +137,9 @@ import { useUserStore } from '../../store/modules/user'
 import { useLanguageStore } from '../../store/modules/language'
 import { listNotificationChannels } from '../../api/modules/notification'
 import { listPlans, createPlan, updatePlan, deletePlan } from '../../api/modules/plan'
-import jiaJihuaIcon from '../../assets/images/jia_jihua.png'
 import shanchuIcon from '../../assets/images/shanchu.png'
-import { useThemeIcon } from '../../composables/useThemeIcon'
 import { useShare } from '../../composables/useShare'
 import { t } from '../../locale'
-
-// 图标按当前主题换色（green 用原图，其余主题用 static/theme-icons 产物）
-// shanchu（删除红）不参与换色，保持原引用
-const jiaJihua = useThemeIcon('jia_jihua.png', jiaJihuaIcon)
 
 useShare({ title: t('share.plan') })
 
@@ -422,10 +416,21 @@ async function handleUpdateSubmit(planId, payload) {
   box-shadow: inset 0 0 0 1px var(--color-border-input);
 }
 
+/* 图标为内联 SVG 矢量加号（jia_jihua.png 矢量重绘）：mask 仅取形状，
+ * 实际颜色由 background-color 语义令牌决定，随主题自动换色且任意分辨率清晰 */
 .plan-page__new-entry-icon {
   width: 28rpx;
   height: 28rpx;
   display: block;
+  background-color: var(--color-brand);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNCIgaGVpZ2h0PSIxNCIgdmlld0JveD0iMCAwIDE0IDE0Ij48cGF0aCBkPSJNNyAwdjE0TTAgN2gxNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIi8+PC9zdmc+');
+  mask-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNCIgaGVpZ2h0PSIxNCIgdmlld0JveD0iMCAwIDE0IDE0Ij48cGF0aCBkPSJNNyAwdjE0TTAgN2gxNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIi8+PC9zdmc+');
 }
 
 .plan-page__new-entry-text {
@@ -613,8 +618,7 @@ async function handleUpdateSubmit(planId, payload) {
   .plan-page__new-entry-icon {
     width: 14px;
     height: 14px;
-  }
-  .plan-page__new-entry-text {
+  }  .plan-page__new-entry-text {
     font-size: 16px;
     line-height: 24px;
   }

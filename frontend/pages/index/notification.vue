@@ -249,134 +249,115 @@
         <view class="notification-page__form notification-page__form--fade-in guide-target-notification-form-card">
           <text class="notification-page__form-heading">{{ $t('notification.newForm') }}</text>
 
-          <!-- 通知类型（单选框：金额/邮件/微信） -->
-          <view class="notification-page__field">
+          <!-- 通知类型（不加背景，仅切换按钮为胶囊形态：邮件/微信/App推送，按端条件编译） -->
+          <view class="notification-page__field-card notification-page__field-card--plain">
             <text class="notification-page__label">{{ $t('notification.type') }}</text>
-            <view class="notification-page__radio-row">
-              <view class="notification-page__radio-item guide-target-email-type-radio" @click="selectType('邮件')">
-                <view class="notification-page__radio" :class="{ 'notification-page__radio--checked': formType === '邮件' }">
-                  <view v-if="formType === '邮件'" class="notification-page__radio-dot"></view>
-                </view>
-                <text class="notification-page__radio-text">{{ $t('notification.email') }}</text>
+            <view class="notification-page__opt-row">
+              <view class="notification-page__opt guide-target-email-type-radio" :class="{ 'notification-page__opt--active': formType === '邮件' }" @click="selectType('邮件')">
+                <text class="notification-page__opt-text">{{ $t('notification.email') }}</text>
               </view>
               <!-- #ifdef MP-WEIXIN -->
-              <view class="notification-page__radio-item" @click="selectType('微信')">
-                <view class="notification-page__radio" :class="{ 'notification-page__radio--checked': formType === '微信' }">
-                  <view v-if="formType === '微信'" class="notification-page__radio-dot"></view>
-                </view>
-                <text class="notification-page__radio-text">{{ $t('notification.wechat') }}</text>
+              <view class="notification-page__opt" :class="{ 'notification-page__opt--active': formType === '微信' }" @click="selectType('微信')">
+                <text class="notification-page__opt-text">{{ $t('notification.wechat') }}</text>
               </view>
               <!-- #endif -->
               <!-- #ifdef APP -->
-              <view class="notification-page__radio-item" @click="selectType('App推送')">
-                <view class="notification-page__radio" :class="{ 'notification-page__radio--checked': formType === 'App推送' }">
-                  <view v-if="formType === 'App推送'" class="notification-page__radio-dot"></view>
-                </view>
-                <text class="notification-page__radio-text">{{ $t('notification.appPush') }}</text>
+              <view class="notification-page__opt" :class="{ 'notification-page__opt--active': formType === 'App推送' }" @click="selectType('App推送')">
+                <text class="notification-page__opt-text">{{ $t('notification.appPush') }}</text>
               </view>
               <!-- #endif -->
             </view>
+            <!-- #ifdef MP-WEIXIN -->
+            <!-- 微信订阅授权说明（仅"微信"类型时显示） -->
+            <text v-if="formType === '微信'" class="notification-page__tip">{{ $t('notification.wechatTip') }}</text>
+            <!-- #endif -->
+            <!-- #ifdef APP -->
+            <!-- App 推送说明（仅"App推送"类型时显示） -->
+            <text v-if="formType === 'App推送'" class="notification-page__tip">{{ $t('notification.appTip') }}</text>
+            <!-- #endif -->
           </view>
 
-          <!-- #ifdef MP-WEIXIN -->
-          <!-- 微信订阅授权说明（仅"微信"类型时显示，使用默认文字样式） -->
-          <template v-if="formType === '微信'">
-            <text>{{ $t('notification.wechatTip') }}</text>
-          </template>
-          <!-- #endif -->
-
-          <!-- #ifdef APP -->
-          <!-- App 推送说明（仅"App推送"类型时显示，使用默认文字样式） -->
-          <template v-if="formType === 'App推送'">
-            <text>{{ $t('notification.appTip') }}</text>
-          </template>
-          <!-- #endif -->
-
-          <!-- 邮件配置表单（仅"邮件"类型时显示） -->
+          <!-- 邮件配置表单（仅"邮件"类型时显示，SMTP 全部字段共用一个背景卡） -->
           <template v-if="formType === '邮件'">
-            <view class="notification-page__field">
-              <text class="notification-page__label">{{ $t('notification.smtpHost') }}</text>
-              <input
-                class="notification-page__input"
-                :class="{ 'notification-page__input--error': hostError }"
-                v-model="form.smtp_host"
-                :placeholder="$t('notification.smtpHostPlaceholder')"
-                placeholder-class="notification-page__placeholder"
-                :placeholder-style="phStyle('smtp_host')"
-                :maxlength="hostLimit.max"
-                @input="e => form.smtp_host = hostLimit.handleInput(e)"
-                @focus="onFocus('smtp_host')"
-                @blur="() => { onBlur(); hostError = validateHost(form.smtp_host) }"
-              />
-              <text v-if="hostError" class="notification-page__error-text">{{ hostError }}</text>
-              <text v-if="hostLimit.limitReached" class="notification-page__limit-text">{{ hostLimit.limitHint }}</text>
-            </view>
-            <view class="notification-page__field">
-              <text class="notification-page__label">{{ $t('notification.smtpPort') }}</text>
-              <input
-                class="notification-page__input"
-                :class="{ 'notification-page__input--error': portError }"
-                v-model="form.smtp_port"
-                type="number"
-                :placeholder="$t('notification.smtpPortPlaceholder')"
-                placeholder-class="notification-page__placeholder"
-                :placeholder-style="phStyle('smtp_port')"
-                :maxlength="portLimit.max"
-                @input="e => { const raw = e.detail.value || ''; const filtered = portLimit.handleInput(e); form.smtp_port = filtered; portHasNonDigit = raw !== filtered }"
-                @focus="() => { onFocus('smtp_port'); portError = '' }"
-                @blur="() => { onBlur(); portError = portHasNonDigit ? $t('validate.numberOnly') : validatePort(form.smtp_port) }"
-              />
-              <text v-if="portError" class="notification-page__error-text">{{ portError }}</text>
-              <text v-if="portLimit.limitReached" class="notification-page__limit-text">{{ portLimit.limitHint }}</text>
-            </view>
-            <view class="notification-page__field">
-              <text class="notification-page__label">{{ $t('notification.senderEmail') }}</text>
-              <input
-                class="notification-page__input"
-                :class="{ 'notification-page__input--error': emailError }"
-                v-model="form.email"
-                :placeholder="$t('notification.senderEmailPlaceholder')"
-                placeholder-class="notification-page__placeholder"
-                :placeholder-style="phStyle('email')"
-                :maxlength="emailLimit.max"
-                @input="e => form.email = emailLimit.handleInput(e)"
-                @focus="onFocus('email')"
-                @blur="() => { onBlur(); emailError = validateEmail(form.email) }"
-              />
-              <text v-if="emailError" class="notification-page__error-text">{{ emailError }}</text>
-              <text v-if="emailLimit.limitReached" class="notification-page__limit-text">{{ emailLimit.limitHint }}</text>
-            </view>
-            <view class="notification-page__field">
-              <text class="notification-page__label">{{ $t('notification.clientPassword') }}</text>
-              <input
-                class="notification-page__input"
-                v-model="form.password"
-                :password="true"
-                :placeholder="$t('notification.clientPasswordPlaceholder')"
-                placeholder-class="notification-page__placeholder"
-                :placeholder-style="phStyle('password')"
-                :maxlength="pwdLimit.max"
-                @input="e => form.password = pwdLimit.handleInput(e)"
-                @focus="onFocus('password')"
-                @blur="onBlur"
-              />
-              <text v-if="pwdLimit.limitReached" class="notification-page__limit-text">{{ pwdLimit.limitHint }}</text>
-            </view>
-            <!-- 是否启用单选框（与 enabled 字段绑定，默认是） -->
-            <view class="notification-page__field">
-              <text class="notification-page__label">{{ $t('notification.enabledLabel') }}</text>
-              <view class="notification-page__radio-row">
-                <view class="notification-page__radio-item" @click="form.enabled = true">
-                  <view class="notification-page__radio" :class="{ 'notification-page__radio--checked': form.enabled }">
-                    <view v-if="form.enabled" class="notification-page__radio-dot"></view>
+            <view class="notification-page__field-card notification-page__field-card--group">
+              <view class="notification-page__field">
+                <text class="notification-page__label">{{ $t('notification.smtpHost') }}</text>
+                <input
+                  class="notification-page__input"
+                  :class="{ 'notification-page__input--error': hostError }"
+                  v-model="form.smtp_host"
+                  :placeholder="$t('notification.smtpHostPlaceholder')"
+                  placeholder-class="notification-page__placeholder"
+                  :placeholder-style="phStyle('smtp_host')"
+                  :maxlength="hostLimit.max"
+                  @input="e => form.smtp_host = hostLimit.handleInput(e)"
+                  @focus="onFocus('smtp_host')"
+                  @blur="() => { onBlur(); hostError = validateHost(form.smtp_host) }"
+                />
+                <text v-if="hostError" class="notification-page__error-text">{{ hostError }}</text>
+                <text v-if="hostLimit.limitReached" class="notification-page__limit-text">{{ hostLimit.limitHint }}</text>
+              </view>
+              <view class="notification-page__field">
+                <text class="notification-page__label">{{ $t('notification.smtpPort') }}</text>
+                <input
+                  class="notification-page__input"
+                  :class="{ 'notification-page__input--error': portError }"
+                  v-model="form.smtp_port"
+                  type="number"
+                  :placeholder="$t('notification.smtpPortPlaceholder')"
+                  placeholder-class="notification-page__placeholder"
+                  :placeholder-style="phStyle('smtp_port')"
+                  :maxlength="portLimit.max"
+                  @input="e => { const raw = e.detail.value || ''; const filtered = portLimit.handleInput(e); form.smtp_port = filtered; portHasNonDigit = raw !== filtered }"
+                  @focus="() => { onFocus('smtp_port'); portError = '' }"
+                  @blur="() => { onBlur(); portError = portHasNonDigit ? $t('validate.numberOnly') : validatePort(form.smtp_port) }"
+                />
+                <text v-if="portError" class="notification-page__error-text">{{ portError }}</text>
+                <text v-if="portLimit.limitReached" class="notification-page__limit-text">{{ portLimit.limitHint }}</text>
+              </view>
+              <view class="notification-page__field">
+                <text class="notification-page__label">{{ $t('notification.senderEmail') }}</text>
+                <input
+                  class="notification-page__input"
+                  :class="{ 'notification-page__input--error': emailError }"
+                  v-model="form.email"
+                  :placeholder="$t('notification.senderEmailPlaceholder')"
+                  placeholder-class="notification-page__placeholder"
+                  :placeholder-style="phStyle('email')"
+                  :maxlength="emailLimit.max"
+                  @input="e => form.email = emailLimit.handleInput(e)"
+                  @focus="onFocus('email')"
+                  @blur="() => { onBlur(); emailError = validateEmail(form.email) }"
+                />
+                <text v-if="emailError" class="notification-page__error-text">{{ emailError }}</text>
+                <text v-if="emailLimit.limitReached" class="notification-page__limit-text">{{ emailLimit.limitHint }}</text>
+              </view>
+              <view class="notification-page__field">
+                <text class="notification-page__label">{{ $t('notification.clientPassword') }}</text>
+                <input
+                  class="notification-page__input"
+                  v-model="form.password"
+                  :password="true"
+                  :placeholder="$t('notification.clientPasswordPlaceholder')"
+                  placeholder-class="notification-page__placeholder"
+                  :placeholder-style="phStyle('password')"
+                  :maxlength="pwdLimit.max"
+                  @input="e => form.password = pwdLimit.handleInput(e)"
+                  @focus="onFocus('password')"
+                  @blur="onBlur"
+                />
+                <text v-if="pwdLimit.limitReached" class="notification-page__limit-text">{{ pwdLimit.limitHint }}</text>
+              </view>
+              <!-- 是否启用（等宽胶囊按钮，与 enabled 字段绑定，默认是） -->
+              <view class="notification-page__field">
+                <text class="notification-page__label">{{ $t('notification.enabledLabel') }}</text>
+                <view class="notification-page__opt-row notification-page__opt-row--equal">
+                  <view class="notification-page__opt" :class="{ 'notification-page__opt--active': form.enabled }" @click="form.enabled = true">
+                    <text class="notification-page__opt-text">{{ $t('notification.yes') }}</text>
                   </view>
-                  <text class="notification-page__radio-text">{{ $t('notification.yes') }}</text>
-                </view>
-                <view class="notification-page__radio-item" @click="form.enabled = false">
-                  <view class="notification-page__radio" :class="{ 'notification-page__radio--checked': !form.enabled }">
-                    <view v-if="!form.enabled" class="notification-page__radio-dot"></view>
+                  <view class="notification-page__opt" :class="{ 'notification-page__opt--active': !form.enabled }" @click="form.enabled = false">
+                    <text class="notification-page__opt-text">{{ $t('notification.no') }}</text>
                   </view>
-                  <text class="notification-page__radio-text">{{ $t('notification.no') }}</text>
                 </view>
               </view>
             </view>
@@ -1420,7 +1401,7 @@ async function handleUpdateWechat() {
   background: var(--color-card-bg);
   display: flex;
   flex-direction: column;
-  gap: 32rpx;
+  gap: 24rpx;
 }
 
 /* 卡片切换淡入过渡：点击"添加新的通知方式"后表单卡从透明渐显，视觉过渡自然 */
@@ -1445,6 +1426,82 @@ async function handleUpdateWechat() {
   line-height: 48rpx;
   font-weight: 600;
   padding-bottom: 16rpx;
+  text-align: center;
+}
+
+/* 分段纯色卡片：每个字段一张品牌极浅绿纯底卡（无描边、大圆角、宽松内距），与
+ * PlanForm 的 plan-form__section 同构（plan 页"新建计划"卡片同款分段节奏） */
+.notification-page__field-card {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+  padding: 32rpx;
+  box-sizing: border-box;
+  border-radius: 24rpx;
+  background: var(--color-brand-bg-light);
+}
+
+/* 无背景变体：通知类型段卡保持表单白底（仅切换按钮形态变化，不加色块） */
+.notification-page__field-card--plain {
+  padding: 0;
+  background: transparent;
+}
+
+/* 合并背景变体：邮件 SMTP 各字段共用一张背景卡，字段之间用较大间距分隔 */
+.notification-page__field-card--group {
+  gap: 32rpx;
+}
+
+/* ===== 胶囊按钮体系（单选按钮化，与 PlanForm 的 plan-form__opt 同构） ===== */
+/* 按钮行：自适应宽度换行布局（通知类型按文字自适应） */
+.notification-page__opt-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 16rpx;
+  flex-wrap: wrap;
+}
+
+/* 等宽按钮行：子项平分剩余宽度（是否启用二选组） */
+.notification-page__opt-row--equal .notification-page__opt {
+  flex: 1;
+}
+
+.notification-page__opt {
+  height: 76rpx;
+  padding: 0 28rpx;
+  box-sizing: border-box;
+  border-radius: 9999px;
+  background: var(--color-card-bg);
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+
+/* 选中态：品牌亮绿纯色填充 + 品牌深绿文字（green 主题即 #9fe870，随主题联动） */
+.notification-page__opt--active {
+  background: var(--color-brand-bg);
+}
+
+.notification-page__opt-text {
+  color: var(--color-text-primary);
+  font-size: 28rpx;
+  line-height: 40rpx;
+  font-weight: 400;
+}
+
+.notification-page__opt--active .notification-page__opt-text {
+  color: var(--color-brand-dark);
+  font-weight: 500;
+}
+
+/* 微信订阅授权 / App 推送说明文字（字号与颜色均沿用改造前的默认正文样式 32rpx / 主文本色） */
+.notification-page__tip {
+  color: var(--color-text-primary);
+  font-size: 32rpx;
+  line-height: 48rpx;
+  font-weight: 400;
 }
 
 .notification-page__field {
@@ -1453,11 +1510,12 @@ async function handleUpdateWechat() {
   gap: 8rpx;
 }
 
+/* 字段标题：加粗加大（32rpx/600）使各表单段明显区分（新建/编辑表单共用，与 plan 页对齐） */
 .notification-page__label {
   color: var(--color-text-secondary);
-  font-size: 28rpx;
-  line-height: 40rpx;
-  font-weight: 400;
+  font-size: 32rpx;
+  line-height: 48rpx;
+  font-weight: 600;
 }
 
 .notification-page__placeholder {
@@ -1465,21 +1523,26 @@ async function handleUpdateWechat() {
   font-size: 32rpx;
 }
 
+/* 输入框：纯色底无边框（默认浅灰底，供白底编辑表单壳使用） */
 .notification-page__input {
-  height: 82rpx;
+  height: 88rpx;
   /* 去除纵向 padding，通过 line-height=height 实现文本垂直居中 */
   /* 解决微信小程序原生 input 组件文本超出下边框问题（含聚焦态） */
   padding: 0 24rpx;
   box-sizing: border-box;
   background: var(--color-card-bg-alt);
-  border-radius: 12rpx;
-  box-shadow: inset 0 0 0 1px var(--color-border);
+  border-radius: 16rpx;
   color: var(--color-text-primary);
   font-size: 32rpx;
-  line-height: 82rpx;
+  line-height: 88rpx;
 }
 
-/* 输入框错误态：红色边框 */
+/* 段卡内输入框：切换为白底，在品牌极浅绿段卡上形成清晰层次 */
+.notification-page__field-card .notification-page__input {
+  background: var(--color-card-bg);
+}
+
+/* 输入框错误态：红色描边（纯色无边框方案下唯一保留的描边，作为校验失败的功能反馈） */
 .notification-page__input--error {
   box-shadow: inset 0 0 0 1px var(--color-form-error);
 }
@@ -1548,23 +1611,21 @@ async function handleUpdateWechat() {
   font-weight: 400;
 }
 
-/* ===== 保存通知按钮（参照 plan 页保存按钮样式） ===== */
+/* ===== 保存通知按钮（参照 plan 页保存按钮样式：品牌纯色胶囊、无阴影） ===== */
 .notification-page__save {
   margin-top: 32rpx;
   height: 96rpx;
-  padding: 24rpx 0;
   box-sizing: border-box;
   border-radius: 9999px;
   background: var(--color-brand);
-  box-shadow: var(--shadow-popup);
   display: flex;
   justify-content: center;
   align-items: center;
 }
 
-/* 保存按钮置灰态（邮件类型未填写完整时） */
+/* 保存按钮置灰态（邮件类型未填写完整时）：中性灰禁用底（与首页打卡按钮禁用态同令牌） */
 .notification-page__save--disabled {
-  background: var(--color-border-input);
+  background: var(--color-btn-disabled-bg);
   box-shadow: none;
 }
 
@@ -1724,29 +1785,57 @@ async function handleUpdateWechat() {
   .notification-page__form {
     padding: 16px;
     border-radius: 12px;
-    gap: 16px;
+    gap: 12px;
   }
   .notification-page__form-heading {
     font-size: 18px;
     line-height: 24px;
     padding-bottom: 8px;
   }
+  /* 分段纯色段卡 */
+  .notification-page__field-card {
+    gap: 10px;
+    padding: 16px;
+    border-radius: 12px;
+  }
+  .notification-page__field-card--plain {
+    padding: 0;
+  }
+  .notification-page__field-card--group {
+    gap: 16px;
+  }
+  /* 胶囊按钮 */
+  .notification-page__opt-row {
+    gap: 8px;
+  }
+  .notification-page__opt {
+    height: 38px;
+    padding: 0 14px;
+  }
+  .notification-page__opt-text {
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .notification-page__tip {
+    font-size: 16px;
+    line-height: 24px;
+  }
   .notification-page__field {
     gap: 4px;
   }
   .notification-page__label {
-    font-size: 14px;
-    line-height: 20px;
+    font-size: 16px;
+    line-height: 24px;
   }
   .notification-page__placeholder {
     font-size: 16px;
   }
   .notification-page__input {
-    height: 41px;
+    height: 44px;
     padding: 0 12px;
-    border-radius: 6px;
+    border-radius: 8px;
     font-size: 16px;
-    line-height: 41px;
+    line-height: 44px;
   }
   .notification-page__error-text {
     font-size: 12px;
@@ -1782,7 +1871,6 @@ async function handleUpdateWechat() {
   .notification-page__save {
     margin-top: 16px;
     height: 48px;
-    padding: 12px 0;
   }
   .notification-page__save-text {
     font-size: 16px;
