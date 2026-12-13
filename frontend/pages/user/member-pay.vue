@@ -62,11 +62,31 @@
  *    fanhui_light.png（#acf67c），定位规则（状态栏高度驱动）与 BackButton 组件保持一致
  */
 import { computed } from 'vue'
+import { onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import { useShare } from '../../composables/useShare'
 import { t } from '../../locale'
 import fanhuiLight from '../../assets/images/fanhui_light.png'
 
 useShare({ title: t('share.memberPay') })
+
+// 宽屏两侧留白背景：页面根受全局限宽只占居中区域，两侧分别由 H5 的 html
+// 与 App 的 .app-root 承载（默认 --page-bg-color 浅色，本页固定深色皮肤会露出白底）。
+// 故进入本页时给宿主内联设置深色底（引用 --color-pay-bg 令牌），离开时清除内联
+// 样式即可恢复宿主的主题背景，不影响其他页面。
+function setHostDark(active) {
+  const bg = active ? 'var(--color-pay-bg)' : ''
+  // #ifdef H5
+  document.documentElement.style.backgroundColor = bg
+  // #endif
+  // #ifdef APP-PLUS || APP-HARMONY
+  const appRoot = document.querySelector('.app-root')
+  if (appRoot) appRoot.style.backgroundColor = bg
+  // #endif
+}
+
+onShow(() => setHostDark(true))
+onHide(() => setHostDark(false))
+onUnload(() => setHostDark(false))
 
 // 返回按钮 top：与 BackButton 组件一致的定位规则（状态栏高度 - 5px + 0.6vh）
 const backTop = computed(() => {
