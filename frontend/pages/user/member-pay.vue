@@ -79,7 +79,9 @@ function setHostDark(active) {
   document.documentElement.style.backgroundColor = bg
   // #endif
   // #ifdef APP-PLUS || APP-HARMONY
-  const appRoot = document.querySelector('.app-root')
+  // 鸿蒙端为 ArkTS 原生渲染、无 document 全局对象，typeof 守卫防 ReferenceError；
+  // 拿不到宿主（如 App.vue 根 view 不在当前页面 DOM）时静默跳过
+  const appRoot = typeof document != 'undefined' ? document.querySelector('.app-root') : null
   if (appRoot) appRoot.style.backgroundColor = bg
   // #endif
 }

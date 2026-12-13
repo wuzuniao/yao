@@ -79,9 +79,9 @@
               <text class="index-page__primary-title">{{ primaryPlan.name }}</text>
               <text class="index-page__primary-desc">{{ primaryPlan.remark || $t('home.noRemark') }}</text>
             </view>
-            <view class="index-page__status-badge">
+            <view class="index-page__status-badge" :class="'index-page__status-badge--' + checkinState.status">
               <view class="index-page__status-dot"></view>
-              <text class="index-page__status-text">{{ $t('home.statusActive') }}</text>
+              <text class="index-page__status-text">{{ statusBadgeText }}</text>
             </view>
           </view>
 
@@ -160,7 +160,10 @@
  *  - 顶部通知按钮（NoticeButton）
  *  - 任务卡片：从 checkin_plans 表获取当前用户进行中计划，按"到达提醒时间且未打卡优先"规则排序
  *    - 排序规则：当前匹配区间未打卡的排前（冲突时按 priority 升序），已打卡/无提醒的排后（按最近提醒时间升序）
- *    - 主要卡片：展示当前选中任务，不设置点击事件，显示计划名称、备注
+ *    - 主要卡片：展示当前选中任务，不设置点击事件，显示计划名称、备注；
+ *      右上角徽章显示"倒计时 X小时X分"，今日全部打卡完成显示"明日再来"
+ *      （计划结束日无次日则显示"已结束"）；徽章背景色与打卡按钮四态联动
+ *      （可打卡红/已打卡绿/未到打卡橙/无任务灰）
  *    - 次要卡片：展示第二个任务，点击后与主要卡片内容互换；3+任务时右侧显示"..."按钮
  *    - "..."按钮：3+任务时显示，点击展开任务列表（同主/次卡片排序规则），可选择任务替换到主要卡片
  *  - 空状态：未登录先显示欢迎卡片（撑满首屏剩余高度；上方简介 slogan 突出展示，
@@ -187,6 +190,7 @@ import BottomNav from '../../components/BottomNav.vue'
 import BeginnerGuide from '../../components/BeginnerGuide.vue'
 import { useUserStore } from '../../store/modules/user'
 import { useGuideStore } from '../../store/modules/guide'
+import { useLanguageStore } from '../../store/modules/language'
 import { listPlans } from '../../api/modules/plan'
 import { createCheckin, listTodayCheckins } from '../../api/modules/checkin'
 import { listNotificationChannels } from '../../api/modules/notification'
@@ -350,6 +354,7 @@ function startLoggedInGuide() {
 }
 
 const userStore = useUserStore()
+const languageStore = useLanguageStore()
 
 // 微信订阅消息（静默补授权，仅在微信小程序端生效）
 const { requestSubscribe } = useWechatSubscribe()
@@ -372,6 +377,8 @@ const allTodayCheckins = ref({})
 const userChannels = ref([])
 // 状态刷新定时器（每分钟检查打卡时段变化）
 let refreshTimer = null
+// 当前时刻（每分钟随状态刷新更新，驱动主要卡片徽章的下一次打卡倒计时）
+const nowTick = ref(Date.now())
 // 长按3秒重置标志：true 时强制按钮为"立即打卡"可点击状态
 const forceActive = ref(false)
 // 长按计时器
@@ -635,6 +642,59 @@ const checkinIcon = computed(() => {
   return isCheckinDone.value ? checkinDoneIcon : checkinInactiveIcon
 })
 
+// 倒计时文案（剩余分钟数 → 本地化时长文本）
+function countdownText(minutes) {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (h === 0) return t('home.statusCountdownMin', { m })
+  if (m === 0) return t('home.statusCountdownHour', { h })
+  return t('home.statusCountdownHourMin', { h, m })
+}
+
+// 主要卡片状态徽章文案：今日下一次打卡时间倒计时（替换原静态「进行中」）
+// 判定顺序：
+// 1. 今日为提醒日：前日末次提醒跨日补打窗口内未打卡 → 待打卡；各提醒时间按匹配区间
+//    是否打卡判定，全部完成 → 计划结束日无次日显示「已结束」，否则「明日再来」；
+//    未全部完成 → 取第一个未打卡提醒时间，未到点显示剩余时长，已到点显示「待打卡」
+// 2. 今日非提醒日：前日跨日补打窗口未打卡 → 待打卡；滚动间隔计划当日已打卡 → 明日再来/已结束
+// 3. 今日无打卡安排（非提醒日且无跨日窗口）或计划无提醒时间 → 保持「进行中」
+const statusBadgeText = computed(() => {
+  void languageStore.current // 建立语言依赖，切换语言时即时更新
+  const plan = primaryPlan.value
+  const times = sortedTimes.value
+  if (!plan || times.length === 0) return t('home.statusActive')
+
+  const now = new Date(nowTick.value)
+  const nowMinutes = now.getHours() * 60 + now.getMinutes()
+  const today = todayDateStr()
+  const checked = todayCheckinMinutes.value
+  const isChecked = (start, end) => checked.some(r => r.minutes >= start && r.minutes < end)
+  // 计划最后一日（结束日期无次日）打卡完成后即结束
+  const isLastDay = Boolean(plan.end_date) && plan.end_date <= today
+
+  if (isPlanOnDate(plan, today)) {
+    const windows = computeDayWindows(plan, today, times)
+    // 前日末次提醒的跨日补打窗口内且尚未打卡：本次打卡已到点
+    if (windows.prevExtEnd > 0 && nowMinutes < windows.prevExtEnd && !isChecked(0, windows.prevExtEnd)) {
+      return t('home.statusPending')
+    }
+    const pendingIndex = windows.intervals.findIndex(iv => !isChecked(iv.start, iv.end))
+    if (pendingIndex === -1) {
+      return isLastDay ? t('home.statusEnded') : t('home.statusTomorrow')
+    }
+    const targetMinutes = times[pendingIndex].minutes
+    return targetMinutes > nowMinutes
+      ? countdownText(targetMinutes - nowMinutes)
+      : t('home.statusPending')
+  }
+
+  // 今日非提醒日：仅前日跨日补打窗口或滚动间隔计划当日已打卡仍属今日打卡安排
+  const target = computePlanTarget(plan, times, nowMinutes, checked)
+  if (!target) return t('home.statusActive')
+  if (!isChecked(target.intervalStart, target.intervalEnd)) return t('home.statusPending')
+  return isLastDay ? t('home.statusEnded') : t('home.statusTomorrow')
+})
+
 // 当前主要计划是否包含微信通知方式（用于打卡成功后决定是否自动补授权微信订阅消息）
 const hasWechatNotification = computed(() => {
   if (!primaryPlan.value || !primaryPlan.value.channel_ids || !userChannels.value.length) return false
@@ -810,6 +870,7 @@ async function loadAllTodayCheckins() {
 // 刷新打卡状态：重新加载所有打卡记录并按新规则重排 activePlans，每次刷新替换用户选择
 // 用于每1分钟定时刷新：到达提醒时间且未打卡的任务优先展示到主要卡片，替换掉用户1分钟前的选择
 async function refreshCheckinStatus() {
+  nowTick.value = Date.now()
   if (!isLoggedIn.value || !hasActivePlans.value) return
   await loadAllTodayCheckins()
   const now = new Date()
@@ -988,6 +1049,8 @@ function handleLongPressEnd() {
 onShow(() => {
   // 新手引导：上报当前页面（引导激活时推进/回退步骤）
   guideStore.onPageEnter('home')
+  // 页面重新可见时刷新此刻时间（后台停留可能跨越多个刷新周期）
+  nowTick.value = Date.now()
   // 未登录欢迎卡片：每次进入首页重新随机词云布局
   if (!userStore.userInfo) {
     randomizeCloud()
@@ -1401,11 +1464,11 @@ onUnmounted(() => {
   font-size: 48rpx;
   line-height: 64rpx;
   font-weight: 600;
-  /* 动态截断：占满可用宽度后省略号截断，padding-right 为右上角"进行中"徽章预留空间 */
+  /* 动态截断：占满可用宽度后省略号截断，padding-right 为右上角状态徽章（下次打卡倒计时）预留空间 */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding-right: 160rpx;
+  padding-right: 340rpx;
   box-sizing: border-box;
 }
 
@@ -1454,6 +1517,37 @@ onUnmounted(() => {
   font-size: 28rpx;
   line-height: 40rpx;
   font-weight: 500;
+}
+
+/* 徽章状态变体：背景与打卡按钮四态一致（可打卡红/已打卡绿/未到打卡橙/无任务灰），文字与圆点反白 */
+.index-page__status-badge--active {
+  background: var(--color-danger);
+}
+
+.index-page__status-badge--done {
+  background: var(--color-success);
+}
+
+.index-page__status-badge--waiting {
+  background: var(--color-warning);
+}
+
+.index-page__status-badge--disabled {
+  background: var(--color-btn-disabled-bg);
+}
+
+.index-page__status-badge--active .index-page__status-text,
+.index-page__status-badge--done .index-page__status-text,
+.index-page__status-badge--waiting .index-page__status-text,
+.index-page__status-badge--disabled .index-page__status-text {
+  color: var(--color-text-inverse);
+}
+
+.index-page__status-badge--active .index-page__status-dot,
+.index-page__status-badge--done .index-page__status-dot,
+.index-page__status-badge--waiting .index-page__status-dot,
+.index-page__status-badge--disabled .index-page__status-dot {
+  background: var(--color-text-inverse);
 }
 
 .index-page__secondary-card {
@@ -1848,7 +1942,7 @@ onUnmounted(() => {
   .index-page__primary-title {
     font-size: 24px;
     line-height: 32px;
-    padding-right: 80px;
+    padding-right: 180px;
   }
   .index-page__primary-desc {
     margin-top: 4px;
