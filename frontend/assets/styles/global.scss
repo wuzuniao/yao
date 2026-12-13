@@ -652,17 +652,17 @@ page[data-theme="gold"],
  * 命名前缀 `u-`（utility）与页面 BEM 类名（`xxx-page__`）区分。
  * ========================================================================== */
 
-/* 右箭头（CSS 三角形）
+/* 右箭头（CSS 尖括号，与 jin 项目 chevron-right-m.svg 同款细线造型）
  * 用于 settings.vue / profile.vue 分组项右侧指示箭头。
- * 不使用图片资源，纯 CSS border 绘制，参考 MDN border 三角形方案：
- *   https://developer.mozilla.org/zh-CN/docs/Web/CSS/border#使用边框创建三角形
- * 颜色取自设计稿 #868685（与占位文本同色），如需变体可通过 color 覆盖 border-left-color。 */
+ * 不使用图片资源，纯 CSS border（上+右两边框）加 rotate(45deg) 绘制；
+ * 颜色取自设计稿 #868685（与占位文本同色），
+ * 如需变体可同时覆盖 border-top-color 与 border-right-color。 */
 .u-arrow-right {
-  width: 0;
-  height: 0;
-  border-top: 12rpx solid transparent;
-  border-bottom: 12rpx solid transparent;
-  border-left: 14.8rpx solid var(--color-text-tertiary);
+  width: 12rpx;
+  height: 12rpx;
+  border-top: 2.5rpx solid var(--color-text-tertiary);
+  border-right: 2.5rpx solid var(--color-text-tertiary);
+  transform: rotate(45deg);
 }
 
 /* ==========================================================================

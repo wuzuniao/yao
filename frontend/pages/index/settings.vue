@@ -868,7 +868,8 @@ function goAgreement() {
 
 /* ===== 右箭头颜色变体（基础样式复用全局 .u-arrow-right，此处仅覆盖颜色） ===== */
 .settings-page__arrow--green {
-  border-left-color: var(--color-brand);
+  border-top-color: var(--color-brand);
+  border-right-color: var(--color-brand);
 }
 
 /* ===== 分组 2 ===== */
