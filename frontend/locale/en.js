@@ -408,6 +408,7 @@ export default {
     statusTomorrow: 'Tomorrow',
     statusEnded: 'Ended',
     selectTask: 'Select a task',
+    selectTaskHint: 'Tap a task to show it on the home card',
     btnNoTask: 'No check-in task',
     btnWaiting: 'Not yet time',
     btnDone: 'Checked in',

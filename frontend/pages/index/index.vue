@@ -137,20 +137,45 @@
         </template>
       </view>
 
-      <!-- 任务列表弹层（点击"..."展开，列出所有进行中任务，点击某任务替换到主要卡片） -->
+      <!-- 任务选择弹层（点击"···"展开，底部抽屉列出所有进行中任务） -->
       <view v-if="showTaskList" class="index-page__task-mask" @click="showTaskList = false">
-        <view class="index-page__task-list" @click.stop>
-          <text class="index-page__task-list-title">{{ $t('home.selectTask') }}</text>
-          <view
-            v-for="plan in activePlans"
-            :key="plan.id"
-            class="index-page__task-item"
-            :class="{ 'index-page__task-item--active': plan.id === primaryPlanId }"
-            @click="handleSelectTask(plan)"
-          >
-            <text class="index-page__task-item-name">{{ plan.name }}</text>
-            <text v-if="plan.id === primaryPlanId" class="index-page__task-item-check">✓</text>
+        <view class="index-page__task-sheet" @click.stop>
+          <view class="index-page__task-grabber"></view>
+          <view class="index-page__task-header">
+            <view class="index-page__task-header-copy">
+              <text class="index-page__task-title">{{ $t('home.selectTask') }}</text>
+              <text class="index-page__task-subtitle">{{ $t('home.selectTaskHint') }}</text>
+            </view>
+            <view class="index-page__task-close" @click="showTaskList = false">
+              <view class="index-page__task-close-line"></view>
+              <view class="index-page__task-close-line index-page__task-close-line--reverse"></view>
+            </view>
           </view>
+          <scroll-view scroll-y class="index-page__task-scroll">
+            <view class="index-page__task-list">
+              <view
+                v-for="item in taskSelectItems"
+                :key="item.plan.id"
+                class="index-page__task-item"
+                :class="{ 'index-page__task-item--active': item.isCurrent }"
+                @click="handleSelectTask(item.plan)"
+              >
+                <view class="index-page__task-radio" :class="{ 'index-page__task-radio--active': item.isCurrent }">
+                  <view v-if="item.isCurrent" class="index-page__task-radio-dot"></view>
+                </view>
+                <view class="index-page__task-item-body">
+                  <view class="index-page__task-item-head">
+                    <text class="index-page__task-item-name">{{ item.plan.name }}</text>
+                    <view class="index-page__task-item-badge" :class="'index-page__task-item-badge--' + item.badgeState">
+                      <view class="index-page__task-item-badge-dot"></view>
+                      <text class="index-page__task-item-badge-text">{{ item.badgeText }}</text>
+                    </view>
+                  </view>
+                  <text class="index-page__task-item-desc">{{ item.plan.remark || $t('home.noRemark') }}</text>
+                </view>
+              </view>
+            </view>
+          </scroll-view>
         </view>
       </view>
 
@@ -175,7 +200,8 @@
  *      （计划结束日无次日则显示"已结束"）；徽章背景色与打卡按钮四态联动
  *      （可打卡红/已打卡绿/未到打卡橙/无任务灰）
  *    - 次要卡片：展示第二个任务，点击后与主要卡片内容互换；3+任务时右侧显示"..."按钮
- *    - "..."按钮：3+任务时显示，点击展开任务列表（同主/次卡片排序规则），可选择任务替换到主要卡片
+ *    - "..."按钮：3+任务时显示，点击从底部弹出任务选择抽屉，展示各任务名称、备注与今日状态徽章，
+ *      点选任务后替换为主要卡片
  *  - 空状态：未登录先显示欢迎卡片（撑满首屏剩余高度；上方简介 slogan 突出展示，
  *    中下方"免费/易用/安全/开源"词云每次进入首页随机分布在无足鸟 logo 周围/下方），
  *    点击词云区（含 logo）后单向切换为介绍卡片（含功能说明与开启新手引导入口）；已登录无进行中计划显示"新手引导"卡片，
@@ -494,6 +520,27 @@ const statusBadgeText = computed(() => {
     computeBadge(primaryPlan.value, sortedTimes.value, nowMinutes, todayCheckinMinutes.value),
     t
   )
+})
+
+// 任务选择抽屉数据：为每个进行中任务附带今日状态徽章（与主卡片徽章同口径）
+const taskSelectItems = computed(() => {
+  void languageStore.current
+  const now = new Date(nowTick.value)
+  const nowMinutes = now.getHours() * 60 + now.getMinutes()
+  const currentId = primaryPlan.value?.id
+  return activePlans.value.map(plan => {
+    const badge = computeBadge(plan, toSortedTimes(plan), nowMinutes, allTodayCheckins.value[plan.id] || [])
+    let badgeState = 'idle'
+    if (badge.kind === 'pending') badgeState = 'active'
+    else if (badge.kind === 'countdown') badgeState = 'waiting'
+    else if (badge.kind === 'tomorrow' || badge.kind === 'ended') badgeState = 'done'
+    return {
+      plan,
+      isCurrent: plan.id === currentId,
+      badgeState,
+      badgeText: badgeText(badge, t)
+    }
+  })
 })
 
 // ===== 主卡片标题换行位置（逐字测量） =====
@@ -1559,74 +1606,263 @@ onUnmounted(() => {
   letter-spacing: 4rpx;
 }
 
-/* ===== 任务列表弹层 ===== */
+/* ===== 任务选择弹层（底部抽屉） ===== */
 .index-page__task-mask {
   position: fixed;
   top: 0;
   left: 0;
-  width: 100%;
-  height: 100%;
+  right: 0;
+  bottom: 0;
   background: var(--color-mask-40);
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
   z-index: 1000;
+  animation: index-page-task-mask-in 0.2s ease-out;
+}
+
+.index-page__task-sheet {
+  width: 100%;
+  /* 限宽：与页面内容区一致，避免 PC 浏览器/平板下抽屉横跨整屏 */
+  max-width: 480px;
+  padding: 16rpx 32rpx 0;
+  padding-bottom: constant(safe-area-inset-bottom);
+  padding-bottom: env(safe-area-inset-bottom);
+  box-sizing: border-box;
+  border-radius: 48rpx 48rpx 0 0;
+  background: var(--color-card-bg);
+  box-shadow: var(--shadow-elevated);
+  display: flex;
+  flex-direction: column;
+  animation: index-page-task-sheet-in 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 顶部拖拽指示条 */
+.index-page__task-grabber {
+  width: 72rpx;
+  height: 8rpx;
+  margin: 0 auto 24rpx;
+  border-radius: 9999px;
+  background: var(--color-border);
+  flex-shrink: 0;
+}
+
+.index-page__task-header {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24rpx;
+  margin-bottom: 24rpx;
+  flex-shrink: 0;
+}
+
+.index-page__task-header-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.index-page__task-title {
+  color: var(--color-text-primary);
+  font-size: 40rpx;
+  line-height: 56rpx;
+  font-weight: $font-weight-strong;
+}
+
+.index-page__task-subtitle {
+  color: var(--color-text-tertiary);
+  font-size: 24rpx;
+  line-height: 34rpx;
+  font-weight: 400;
+}
+
+/* 关闭按钮：纯 CSS 双斜线叉号 */
+.index-page__task-close {
+  position: relative;
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 9999px;
+  background: var(--color-card-bg-alt);
+  flex-shrink: 0;
+}
+
+.index-page__task-close-line {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24rpx;
+  height: 4rpx;
+  margin-top: -2rpx;
+  margin-left: -12rpx;
+  border-radius: 9999px;
+  background: var(--color-text-secondary);
+  transform: rotate(45deg);
+}
+
+.index-page__task-close-line--reverse {
+  transform: rotate(-45deg);
+}
+
+.index-page__task-scroll {
+  max-height: 640rpx;
 }
 
 .index-page__task-list {
-  width: 600rpx;
-  max-height: 800rpx;
-  padding: 32rpx;
-  box-sizing: border-box;
-  border-radius: 32rpx;
-  background: var(--color-card-bg);
   display: flex;
   flex-direction: column;
   gap: 16rpx;
-}
-
-.index-page__task-list-title {
-  color: var(--color-text-primary);
-  font-size: 36rpx;
-  line-height: 48rpx;
-  font-weight: $font-weight-strong;
-  padding-bottom: 16rpx;
-  /* 1px 物理边框保留 */
-  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 24rpx;
 }
 
 .index-page__task-item {
   display: flex;
   flex-direction: row;
   align-items: center;
-  justify-content: space-between;
+  gap: 20rpx;
   padding: 24rpx;
   box-sizing: border-box;
-  border-radius: 16rpx;
+  border-radius: 28rpx;
   background: var(--color-card-bg-alt);
 }
 
 .index-page__task-item--active {
   background: var(--color-brand-bg-light);
+  /* 1px 品牌绿描边（inset 不改动盒模型尺寸） */
+  box-shadow: inset 0 0 0 2rpx var(--color-brand);
+}
+
+/* 单选指示圈：未选中为空心，选中填充品牌绿并显示白色圆点 */
+.index-page__task-radio {
+  width: 40rpx;
+  height: 40rpx;
+  box-sizing: border-box;
+  border: 2rpx solid var(--color-border-input);
+  border-radius: 9999px;
+  background: var(--color-card-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.index-page__task-radio--active {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+}
+
+.index-page__task-radio-dot {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 9999px;
+  background: var(--color-text-inverse);
+}
+
+.index-page__task-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.index-page__task-item-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12rpx;
 }
 
 .index-page__task-item-name {
-  color: var(--color-text-primary);
-  font-size: 32rpx;
-  line-height: 48rpx;
-  font-weight: 400;
-  /* 动态截断：占满可用宽度后省略号截断 */
   flex: 1;
   min-width: 0;
+  color: var(--color-text-primary);
+  font-size: 32rpx;
+  line-height: 44rpx;
+  font-weight: $font-weight-strong;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.index-page__task-item-check {
-  color: var(--color-brand);
-  font-size: 32rpx;
-  font-weight: $font-weight-strong;
+.index-page__task-item--active .index-page__task-item-name {
+  color: var(--color-brand-darker);
+}
+
+.index-page__task-item-desc {
+  color: var(--color-text-secondary);
+  font-size: 24rpx;
+  line-height: 34rpx;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 今日状态徽章：与入口卡片四态配色一致（可打卡红/已打卡绿/未到时间橙/进行中灰） */
+.index-page__task-item-badge {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6rpx;
+  height: 40rpx;
+  padding: 0 14rpx;
+  box-sizing: border-box;
+  border-radius: 9999px;
+  background: var(--color-surface-hover);
+  flex-shrink: 0;
+}
+
+.index-page__task-item-badge-dot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 9999px;
+  background: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.index-page__task-item-badge-text {
+  color: var(--color-text-secondary);
+  font-size: 22rpx;
+  line-height: 30rpx;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.index-page__task-item-badge--active {
+  background: var(--color-danger);
+}
+
+.index-page__task-item-badge--waiting {
+  background: var(--color-warning);
+}
+
+.index-page__task-item-badge--done {
+  background: var(--color-success);
+}
+
+.index-page__task-item-badge--active .index-page__task-item-badge-dot,
+.index-page__task-item-badge--waiting .index-page__task-item-badge-dot,
+.index-page__task-item-badge--done .index-page__task-item-badge-dot {
+  background: var(--color-text-inverse);
+}
+
+.index-page__task-item-badge--active .index-page__task-item-badge-text,
+.index-page__task-item-badge--waiting .index-page__task-item-badge-text,
+.index-page__task-item-badge--done .index-page__task-item-badge-text {
+  color: var(--color-text-inverse);
+}
+
+@keyframes index-page-task-mask-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes index-page-task-sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
 }
 
 /* ===== 立即打卡按钮 ===== */
@@ -1932,29 +2168,93 @@ onUnmounted(() => {
     letter-spacing: 2px;
   }
 
-  /* 任务列表弹层 */
-  .index-page__task-list {
-    width: 300px;
-    max-height: 400px;
-    padding: 16px;
-    border-radius: 16px;
-    gap: 8px;
+  /* 任务选择弹层 */
+  .index-page__task-sheet {
+    padding: 8px 16px 0;
+    padding-bottom: constant(safe-area-inset-bottom);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: 24px 24px 0 0;
   }
-  .index-page__task-list-title {
-    font-size: 18px;
-    line-height: 24px;
-    padding-bottom: 8px;
+  .index-page__task-grabber {
+    width: 36px;
+    height: 4px;
+    margin-bottom: 12px;
+  }
+  .index-page__task-header {
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .index-page__task-header-copy {
+    gap: 2px;
+  }
+  .index-page__task-title {
+    font-size: 20px;
+    line-height: 28px;
+  }
+  .index-page__task-subtitle {
+    font-size: 12px;
+    line-height: 17px;
+  }
+  .index-page__task-close {
+    width: 30px;
+    height: 30px;
+  }
+  .index-page__task-close-line {
+    width: 12px;
+    height: 2px;
+    margin-top: -1px;
+    margin-left: -6px;
+  }
+  .index-page__task-scroll {
+    max-height: 360px;
+  }
+  .index-page__task-list {
+    gap: 8px;
+    padding-bottom: 12px;
   }
   .index-page__task-item {
+    gap: 10px;
     padding: 12px;
-    border-radius: 8px;
+    border-radius: 14px;
+  }
+  .index-page__task-item--active {
+    box-shadow: inset 0 0 0 1px var(--color-brand);
+  }
+  .index-page__task-radio {
+    width: 20px;
+    height: 20px;
+    border-width: 1px;
+  }
+  .index-page__task-radio-dot {
+    width: 8px;
+    height: 8px;
+  }
+  .index-page__task-item-body {
+    gap: 3px;
+  }
+  .index-page__task-item-head {
+    gap: 6px;
   }
   .index-page__task-item-name {
     font-size: 16px;
-    line-height: 24px;
+    line-height: 22px;
   }
-  .index-page__task-item-check {
-    font-size: 16px;
+  .index-page__task-item-desc {
+    font-size: 12px;
+    line-height: 17px;
+  }
+  .index-page__task-item-badge {
+    gap: 3px;
+    height: 20px;
+    padding: 0 7px;
+  }
+  .index-page__task-item-badge-dot {
+    width: 5px;
+    height: 5px;
+  }
+  .index-page__task-item-badge-text {
+    font-size: 11px;
+    line-height: 15px;
   }
 
   /* 打卡按钮区域：固定尺寸，居中显示 */

@@ -410,6 +410,7 @@ export default {
     statusTomorrow: '明日再来',
     statusEnded: '已结束',
     selectTask: '选择任务',
+    selectTaskHint: '点选任务切换首页展示',
     btnNoTask: '无打卡任务',
     btnWaiting: '未到打卡时间',
     btnDone: '已打卡',
