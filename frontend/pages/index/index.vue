@@ -85,7 +85,7 @@
                   <view class="index-page__status-dot"></view>
                   <text class="index-page__status-text">{{ statusBadgeText }}</text>
                 </view>
-                <text v-if="titleSplit" class="index-page__primary-title-rest">{{ titleLine2 }}</text>
+                <text v-if="titleSplit && titleLine2" class="index-page__primary-title-rest">{{ titleLine2 }}</text>
               </view>
               <!-- 逐字测量层：不可见、不参与布局，仅用于计算标题换行位置 -->
               <view class="index-page__title-measure">
@@ -543,7 +543,9 @@ function layoutTitle(retry = 1) {
         titleSplit.value = false
         return
       }
-      // 否则取「不超过整宽」的最长前缀作为第一行，其余放第二行
+      // 否则取「不超过整宽」的最长前缀作为第一行，其余放第二行。
+      // 不强制给第二行留字：标题整串放得下第一行时第一行显示整串、徽章单独排第二行，
+      // 避免短标题被硬拆出末字到第二行。
       let acc = 0
       let k = 0
       for (let i = 0; i < widths.length; i++) {
@@ -551,7 +553,7 @@ function layoutTitle(retry = 1) {
         acc += widths[i]
         k++
       }
-      k = Math.max(1, Math.min(k, chars.length - 1))
+      k = Math.max(1, k)
       titleLine1.value = chars.slice(0, k).join('')
       titleLine2.value = chars.slice(k).join('')
       titleSplit.value = true
@@ -590,7 +592,8 @@ function layoutTitle(retry = 1) {
 }
 
 // 标题/徽章文案变化后重新计算（任务切换、语言切换、倒计时文案变化都会改变可用宽度）
-watch([() => primaryPlan.value?.name, statusBadgeText], layoutTitle)
+// 注意回调不能直接传 layoutTitle：watch 传入的新值数组会被当成 retry 参数导致重试失效
+watch([() => primaryPlan.value?.name, statusBadgeText], () => layoutTitle())
 
 // 当前主要计划是否包含微信通知方式（用于打卡成功后决定是否自动补授权微信订阅消息）
 const hasWechatNotification = computed(() => {
