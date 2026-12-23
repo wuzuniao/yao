@@ -4,10 +4,11 @@
 
     <view class="record-page__main">
       <view class="record-page__top">
-        <!-- 粒度切换行：月 / 年 + 独立自定义按钮（左对齐），右侧计划状态筛选 -->
+        <!-- 粒度切换行：月 / 年 + 独立自定义按钮（左对齐），右侧「查记录」计划选择 -->
         <view class="record-page__tabs">
           <view class="record-page__tabs-left">
-            <view class="record-page__tabs-group">
+            <!-- 查记录选中计划后隐藏月/年胶囊，仅保留自定义按钮左对齐 -->
+            <view v-if="!selectedPlan" class="record-page__tabs-group">
               <view
                 class="record-page__tab"
                 :class="{ 'record-page__tab--active': activeTab === 'month' }"
@@ -40,40 +41,64 @@
               >{{ $t('record.tabCustom') }}</text>
             </view>
           </view>
-          <!-- 计划状态筛选：点击展开选项，默认全部 -->
+          <!-- 查记录：默认显示「查记录」，点击展开当前时间范围内有打卡记录的计划（不限计划状态） -->
           <view class="record-page__filter">
             <view
               class="record-page__filter-btn"
-              :class="{ 'record-page__filter-btn--active': planStatusFilter !== null }"
-              @click="toggleFilterMenu"
+              :class="{ 'record-page__filter-btn--active': selectedPlan !== null }"
+              @click="togglePlanMenu"
             >
               <text
                 class="record-page__filter-text"
-                :class="{ 'record-page__filter-text--active': planStatusFilter !== null }"
-              >{{ currentStatusFilterLabel }}</text>
+                :class="{ 'record-page__filter-text--active': selectedPlan !== null }"
+              >{{ currentPlanLabel }}</text>
               <view
                 class="record-page__filter-caret"
-                :class="{ 'record-page__filter-caret--active': planStatusFilter !== null }"
+                :class="{ 'record-page__filter-caret--active': selectedPlan !== null }"
               ></view>
             </view>
-            <template v-if="showFilterMenu">
-              <view class="record-page__filter-mask" @click="closeFilterMenu"></view>
+            <template v-if="showPlanMenu">
+              <view class="record-page__filter-mask" @click="closePlanMenu"></view>
               <view class="record-page__filter-menu">
-                <view
-                  v-for="option in statusFilterOptions"
-                  :key="String(option.value)"
-                  class="record-page__filter-option"
-                  @click="selectStatusFilter(option.value)"
-                >
+                <view class="record-page__filter-option" @click="selectPlan(null)">
                   <text
                     class="record-page__filter-option-text"
-                    :class="{ 'record-page__filter-option-text--selected': planStatusFilter === option.value }"
-                  >{{ option.label }}</text>
-                  <view
-                    v-if="planStatusFilter === option.value"
-                    class="record-page__filter-option-dot"
-                  ></view>
+                    :class="{ 'record-page__filter-option-text--selected': selectedPlan === null }"
+                  >{{ $t('record.filterDefault') }}</text>
+                  <view v-if="selectedPlan === null" class="record-page__filter-option-dot"></view>
                 </view>
+                <scroll-view
+                  scroll-y
+                  class="record-page__filter-scroll"
+                  :class="{ 'record-page__filter-scroll--limited': planOptions.length > 4 }"
+                >
+                  <view v-if="isLoadingPlans" class="record-page__filter-hint">
+                    <text class="record-page__filter-hint-text">{{ $t('common.loading') }}</text>
+                  </view>
+                  <view v-else-if="hasPlanError" class="record-page__filter-hint" @click="loadPlanOptions">
+                    <text class="record-page__filter-hint-text record-page__filter-hint-text--error">{{ $t('common.loadFailedRetry') }}</text>
+                  </view>
+                  <view v-else-if="planOptions.length === 0" class="record-page__filter-hint">
+                    <text class="record-page__filter-hint-text">{{ $t('record.noPlanInRange') }}</text>
+                  </view>
+                  <template v-else>
+                    <view
+                      v-for="plan in planOptions"
+                      :key="plan.plan_id"
+                      class="record-page__filter-option"
+                      @click="selectPlan(plan)"
+                    >
+                      <text
+                        class="record-page__filter-option-text"
+                        :class="{ 'record-page__filter-option-text--selected': selectedPlan && selectedPlan.plan_id === plan.plan_id }"
+                      >{{ plan.plan_name }}</text>
+                      <view
+                        v-if="selectedPlan && selectedPlan.plan_id === plan.plan_id"
+                        class="record-page__filter-option-dot"
+                      ></view>
+                    </view>
+                  </template>
+                </scroll-view>
               </view>
             </template>
           </view>
@@ -124,8 +149,8 @@
           </view>
         </view>
 
-        <!-- 月粒度：日历（标题时间选择已移至卡片外） -->
-        <view v-if="activeTab === 'month'" class="record-page__calendar">
+        <!-- 月粒度：日历（标题时间选择已移至卡片外；查记录选中计划后被替换） -->
+        <view v-if="!selectedPlan && activeTab === 'month'" class="record-page__calendar">
           <view class="record-page__calendar-weekdays">
             <text v-for="(w, i) in weekdays" :key="i" class="record-page__calendar-weekday">{{ w }}</text>
           </view>
@@ -161,7 +186,7 @@
           </view>
         </view>
 
-        <!-- 年 / 自定义粒度：总览卡片 + 趋势卡片 -->
+        <!-- 年 / 自定义粒度，或「查记录」已选计划：计划图表 + 打卡明细 -->
         <template v-else>
           <view v-if="isLoadingStats" class="record-page__stats-loading">
             <text class="record-page__stats-tip">{{ $t('common.loading') }}</text>
@@ -170,8 +195,8 @@
             <text class="record-page__stats-error-text">{{ $t('common.loadFailedRetry') }}</text>
           </view>
           <template v-else>
-            <!-- 总览卡片：所选时间段内计划数与逐计划打卡次数 -->
-            <view class="record-page__overview-card">
+            <!-- 总览卡片：所选时间段内计划数与逐计划打卡次数（查记录选中计划后隐藏） -->
+            <view v-if="!selectedPlan" class="record-page__overview-card">
               <view class="record-page__card-head">
                 <text class="record-page__card-title">{{ $t('record.overviewTitle') }}</text>
               </view>
@@ -209,7 +234,7 @@
             <!-- 趋势卡片：每个计划一张图表，计划内每个提醒时间点一条绿色系折线 -->
             <view v-if="rangeStats.plans.length === 0" class="record-page__trend-card">
               <view class="record-page__card-head">
-                <text class="record-page__card-title">{{ $t('record.trendTitle') }}</text>
+                <text class="record-page__card-title">{{ selectedPlan ? selectedPlan.plan_name : $t('record.trendTitle') }}</text>
                 <text class="record-page__card-note">{{ $t('record.trendNote') }}</text>
               </view>
               <view class="record-page__stats-empty">{{ $t('record.noData') }}</view>
@@ -264,11 +289,65 @@
               </view>
             </view>
           </template>
+
+          <!-- 「查记录」已选计划：图表后的打卡明细（按时间倒序、每天一组、触底懒加载） -->
+          <view v-if="selectedPlan" class="record-page__detail-card">
+            <view class="record-page__detail-head">
+              <view class="record-page__list-header">
+                <view class="record-page__list-icon"></view>
+                <text class="record-page__list-title">{{ $t('record.detailTitle') }}</text>
+              </view>
+              <text v-if="planDetailTotal > 0" class="record-page__detail-total">{{ $t('record.countTimes', { count: planDetailTotal }) }}</text>
+            </view>
+
+            <!-- 首屏加载中 -->
+            <view v-if="isLoadingDetails" class="record-page__list-loading">
+              <text class="record-page__list-loading-text">{{ $t('common.loading') }}</text>
+            </view>
+            <!-- 首屏加载失败：点击重试 -->
+            <view v-else-if="hasDetailsError" class="record-page__list-error" @click="loadPlanDetails(true)">
+              <text class="record-page__list-error-text">{{ $t('common.loadFailedRetry') }}</text>
+            </view>
+            <!-- 无明细 -->
+            <view v-else-if="planDetailGroups.length === 0" class="record-page__stats-empty">{{ $t('record.noData') }}</view>
+            <!-- 按日分组的打卡明细 -->
+            <view v-else class="record-page__detail-groups">
+              <view v-for="group in planDetailGroups" :key="group.date" class="record-page__detail-group">
+                <text class="record-page__detail-date">{{ group.dateText }}</text>
+                <view class="record-page__detail-items">
+                  <view
+                    v-for="(item, index) in group.items"
+                    :key="item.id"
+                    class="record-page__detail-item"
+                    :class="{ 'record-page__detail-item--bordered': index < group.items.length - 1 }"
+                  >
+                    <view class="record-page__detail-item-marker">
+                      <view class="record-page__list-item-dot record-page__list-item-dot--completed"></view>
+                    </view>
+                    <view class="record-page__detail-item-content">
+                      <text class="record-page__detail-item-time">{{ formatActualTime(item.actual_time) }}</text>
+                      <text v-if="item.notification_time" class="record-page__detail-item-remind">{{ $t('record.detailRemind', { time: item.notification_time }) }}</text>
+                    </view>
+                  </view>
+                </view>
+              </view>
+              <!-- 懒加载下一页状态 -->
+              <view v-if="isLoadingMoreDetails" class="record-page__detail-foot">
+                <text class="record-page__detail-foot-text">{{ $t('common.loading') }}</text>
+              </view>
+              <view v-else-if="hasMoreDetailsError" class="record-page__detail-foot" @click="loadPlanDetails(false)">
+                <text class="record-page__detail-foot-text record-page__detail-foot-text--error">{{ $t('common.loadFailedRetry') }}</text>
+              </view>
+              <view v-else-if="!hasMoreDetails" class="record-page__detail-foot">
+                <text class="record-page__detail-foot-text">{{ $t('record.noMoreDetails') }}</text>
+              </view>
+            </view>
+          </view>
         </template>
       </view>
 
-      <!-- 月粒度：当天打卡详情卡片（点击有打卡记录的日期时显示） -->
-      <view v-if="activeTab === 'month' && selectedDayDetail" class="record-page__list">
+      <!-- 月粒度：当天打卡详情卡片（点击有打卡记录的日期时显示；查记录选中计划后隐藏） -->
+      <view v-if="!selectedPlan && activeTab === 'month' && selectedDayDetail" class="record-page__list">
         <view class="record-page__list-header">
           <view class="record-page__list-icon"></view>
           <text class="record-page__list-title">{{ selectedDateText }}</text>
@@ -371,8 +450,12 @@
  * --------------------------------------------------------------------------
  * 功能：按粒度展示打卡记录（月历明细 / 年报 / 自定义区间报表）
  *  - 顶部通知按钮（NoticeButton）
- *  - 粒度切换行：月 / 年 Tab + 独立「自定义」按钮（左对齐）+ 右侧计划状态筛选按钮
- *    （按钮文案显示当前状态，默认「全部」；可选 全部 / 进行中 / 暂停 / 已结束）
+ *  - 粒度切换行：月 / 年 Tab + 独立「自定义」按钮（左对齐）+ 右侧「查记录」计划选择按钮
+ *    （默认显示「查记录」，点击展开当前时间范围内有打卡记录的计划，不限计划状态）
+ *  - 查记录（选中计划后）：下方内容替换为当前计划图表 + 打卡明细
+ *    - 计划图表：所选时间段内该计划每个提醒时间点一条绿色系折线
+ *    - 打卡明细：每次实际打卡一条，按打卡时间倒序（离当前时间越近越靠前），
+ *      每天一组、组间留白；触底分页懒加载（onReachBottom）
  *  - 月粒度：
  *    - 年份选择器（picker，默认当前年份）
  *    - 月份选择器（picker，默认当前月份）
@@ -395,12 +478,18 @@
  *  - 底部固定导航栏（BottomNav），当前激活项为"记录"
  */
 import { ref, computed, nextTick, getCurrentInstance } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { onShow, onReachBottom } from '@dcloudio/uni-app'
 import NoticeButton from '../../components/NoticeButton.vue'
 import BottomNav from '../../components/BottomNav.vue'
 import { useUserStore } from '../../store/modules/user'
 import { useLanguageStore } from '../../store/modules/language'
-import { listMonthCheckins, listDayCheckins, getRangeStats } from '../../api/modules/checkin'
+import {
+  listMonthCheckins,
+  listDayCheckins,
+  getRangeStats,
+  listRangePlans,
+  listPlanRecords
+} from '../../api/modules/checkin'
 import jiluWcIcon from '../../assets/images/jilu_wc.png'
 import { useThemeIcon } from '../../composables/useThemeIcon'
 import { useShare } from '../../composables/useShare'
@@ -445,25 +534,21 @@ const activeTab = ref('month')
 // 折线颜色档位数量（与 global.scss 的 --color-chart-1..8 对应）
 const chartColorCount = 8
 
-// ===== 计划状态筛选（各粒度通用，默认全部） =====
-// null=全部；1=进行中；2=暂停；0=已结束
-const planStatusFilter = ref(null)
-// 筛选下拉菜单展开状态
-const showFilterMenu = ref(false)
-// 筛选项文案（随语言切换即时更新）
-const statusFilterOptions = computed(() => {
+// ===== 右上角「查记录」计划选择（默认查记录视图） =====
+// 选中的计划对象 { plan_id, plan_name }；null=未选，显示默认「查记录」视图
+const selectedPlan = ref(null)
+// 计划下拉菜单展开状态
+const showPlanMenu = ref(false)
+// 当前时间范围内有打卡记录的可选计划（不限计划状态）
+const planOptions = ref([])
+const isLoadingPlans = ref(false)
+const hasPlanError = ref(false)
+// 计划列表请求序号：快速切换时段时丢弃过期响应
+let planOptionsSeq = 0
+// 下拉按钮文案：默认「查记录」，选中计划后显示计划名称
+const currentPlanLabel = computed(() => {
   void languageStore.current
-  return [
-    { value: null, label: t('record.filterAll') },
-    { value: 1, label: t('plan.statusActive') },
-    { value: 2, label: t('plan.statusPaused') },
-    { value: 0, label: t('plan.statusEnded') }
-  ]
-})
-// 筛选按钮文案：显示当前选中的计划状态（默认全部）
-const currentStatusFilterLabel = computed(() => {
-  const option = statusFilterOptions.value.find((item) => item.value === planStatusFilter.value)
-  return option ? option.label : t('record.filterAll')
+  return selectedPlan.value ? selectedPlan.value.plan_name : t('record.filterDefault')
 })
 
 // 自定义区间（默认最近三个月；结束日期不超过今天）
@@ -499,6 +584,21 @@ const dayRecords = ref([])
 const isLoadingDay = ref(false)
 // 当日打卡详情加载是否失败（失败时显示"加载失败，点击重试"）
 const hasLoadError = ref(false)
+
+// ===== 查记录：计划打卡明细（懒加载分页，按时间倒序、每天一组） =====
+const planDetails = ref([])
+const planDetailTotal = ref(0)
+// 已加载到的页码（0=尚未加载）
+const planDetailPage = ref(0)
+const hasMoreDetails = ref(false)
+const isLoadingDetails = ref(false)
+const isLoadingMoreDetails = ref(false)
+const hasDetailsError = ref(false)
+// 懒加载下一页失败状态（底部显示点击重试）
+const hasMoreDetailsError = ref(false)
+// 明细请求序号：切换计划/时段时丢弃过期响应
+let detailsRequestSeq = 0
+const DETAIL_PAGE_SIZE = 20
 
 // 是否显示详情卡片（选中日期后显示；无计划时隐藏整张卡片）
 const selectedDayDetail = computed(() => {
@@ -547,10 +647,15 @@ const calendarDays = computed(() => {
   return days
 })
 
-// ===== 年 / 自定义区间报表 =====
+// ===== 区间报表（年 / 自定义 / 查记录月区间图表共用） =====
 
-// 当前粒度对应的查询区间（月粒度不参与区间报表）
+// 当前粒度对应的查询区间（查记录模式下月粒度也参与计划图表与明细查询）
 const activeRange = computed(() => {
+  if (activeTab.value === 'month') {
+    const start = `${currentYear.value}-${String(currentMonth.value).padStart(2, '0')}-01`
+    const end = formatDateValue(new Date(currentYear.value, currentMonth.value, 0))
+    return { start, end }
+  }
   if (activeTab.value === 'year') {
     return { start: `${currentYear.value}-01-01`, end: `${currentYear.value}-12-31` }
   }
@@ -558,10 +663,7 @@ const activeRange = computed(() => {
 })
 
 // 区间天数（含首尾；用于横轴按日期等间距布点）
-const rangeDays = computed(() => {
-  if (activeTab.value === 'month') return 0
-  return daysBetween(activeRange.value.start, activeRange.value.end) + 1
-})
+const rangeDays = computed(() => daysBetween(activeRange.value.start, activeRange.value.end) + 1)
 
 // 自定义区间文案（时间选择条与弹窗共用）
 const customRangeText = computed(() => {
@@ -680,6 +782,22 @@ const planCharts = computed(() => {
   })
 })
 
+// 查记录打卡明细按日分组（明细本身按时间倒序，相邻同日期合为一组）
+const planDetailGroups = computed(() => {
+  void languageStore.current
+  const groups = []
+  for (const item of planDetails.value) {
+    const dateKey = item.actual_time ? item.actual_time.slice(0, 10) : ''
+    let group = groups.length > 0 ? groups[groups.length - 1] : null
+    if (!group || group.date !== dateKey) {
+      group = { date: dateKey, dateText: formatDetailDate(dateKey), items: [] }
+      groups.push(group)
+    }
+    group.items.push(item)
+  }
+  return groups
+})
+
 // ===== 数据加载 =====
 
 // 加载当月打卡记录（获取有打卡的日期列表）
@@ -689,7 +807,7 @@ async function loadMonthCheckins() {
     return
   }
   try {
-    const res = await listMonthCheckins(currentYear.value, currentMonth.value, planStatusFilter.value)
+    const res = await listMonthCheckins(currentYear.value, currentMonth.value)
     if (res.code === 0 && res.data) {
       checkedDays.value = res.data.checked_days || []
     }
@@ -706,7 +824,7 @@ async function loadDayCheckins(day) {
   isLoadingDay.value = true
   hasLoadError.value = false
   try {
-    const res = await listDayCheckins(dateStr, planStatusFilter.value)
+    const res = await listDayCheckins(dateStr)
     if (res.code === 0 && res.data) {
       dayRecords.value = res.data
     } else {
@@ -736,9 +854,9 @@ function createEmptyRangeStats() {
   return { start_date: '', end_date: '', plan_count: 0, checkin_count: 0, plans: [] }
 }
 
-// 加载当前粒度的区间报表（年 / 自定义）
+// 加载当前粒度的区间报表（年 / 自定义，或查记录选中计划后的计划图表）
 async function loadRangeStats() {
-  if (activeTab.value === 'month') return
+  if (activeTab.value === 'month' && !selectedPlan.value) return
   if (!userStore.userInfo) {
     rangeStats.value = createEmptyRangeStats()
     isLoadingStats.value = false
@@ -754,7 +872,7 @@ async function loadRangeStats() {
   chartWidth.value = 0
   chartHeight.value = 0
   try {
-    const res = await getRangeStats(start, end, planStatusFilter.value)
+    const res = await getRangeStats(start, end, selectedPlan.value ? selectedPlan.value.plan_id : null)
     if (seq !== statsRequestSeq) return
     if (res.code === 0 && res.data) {
       rangeStats.value = res.data
@@ -780,7 +898,6 @@ async function loadRangeStats() {
 
 // 测量趋势图绘图区尺寸（H5 用 DOM，小程序/App 用 createSelectorQuery）
 function measureChart() {
-  if (activeTab.value === 'month') return
   // #ifdef H5
   const el = document.querySelector('.record-page__chart-plot')
   if (el && el.clientWidth > 0 && el.clientHeight > 0) {
@@ -860,12 +977,28 @@ function formatActualTime(isoStr) {
   return match ? match[1] : ''
 }
 
+// 明细分组日期文案：YYYY-MM-DD → 本地化日期（如 2026年12月23日 / Dec 23, 2026）
+function formatDetailDate(dateKey) {
+  const [year, month, day] = dateKey.split('-').map(Number)
+  if (!year || !month || !day) return dateKey
+  return t('record.detailDate', {
+    year,
+    month,
+    day,
+    monthName: monthLabels.value[month - 1]
+  })
+}
+
 // ===== 事件处理 =====
 
 // 切换粒度（月 / 年 / 自定义）
 function switchTab(tab) {
   if (activeTab.value === tab) return
   activeTab.value = tab
+  if (selectedPlan.value) {
+    loadPlanView()
+    return
+  }
   if (tab === 'month') {
     loadMonthCheckins()
     // 保留上次选中的日期；首次进入当月视图时自动选中今天（与 onShow 行为一致）
@@ -881,28 +1014,144 @@ function switchTab(tab) {
   }
 }
 
-// 展开 / 收起计划状态筛选菜单
-function toggleFilterMenu() {
-  showFilterMenu.value = !showFilterMenu.value
+// 展开 / 收起计划选择菜单（展开时按当前时间范围刷新可选计划）
+function togglePlanMenu() {
+  if (showPlanMenu.value) {
+    showPlanMenu.value = false
+    return
+  }
+  showPlanMenu.value = true
+  loadPlanOptions()
 }
 
-// 关闭计划状态筛选菜单（点击遮罩）
-function closeFilterMenu() {
-  showFilterMenu.value = false
+// 关闭计划选择菜单（点击遮罩）
+function closePlanMenu() {
+  showPlanMenu.value = false
 }
 
-// 选择计划状态并刷新当前粒度数据（全部时清空筛选）
-function selectStatusFilter(value) {
-  showFilterMenu.value = false
-  if (planStatusFilter.value === value) return
-  planStatusFilter.value = value
+// 加载当前时间范围内有打卡记录的可选计划（不限计划状态）
+async function loadPlanOptions() {
+  if (!userStore.userInfo) {
+    planOptions.value = []
+    hasPlanError.value = false
+    isLoadingPlans.value = false
+    return
+  }
+  const seq = ++planOptionsSeq
+  isLoadingPlans.value = true
+  hasPlanError.value = false
+  planOptions.value = []
+  const { start, end } = activeRange.value
+  try {
+    const res = await listRangePlans(start, end)
+    if (seq !== planOptionsSeq) return
+    if (res.code === 0 && res.data) {
+      planOptions.value = res.data.plans || []
+    } else {
+      planOptions.value = []
+      hasPlanError.value = true
+    }
+  } catch (e) {
+    if (seq !== planOptionsSeq) return
+    console.warn('加载可选计划失败', e)
+    planOptions.value = []
+    hasPlanError.value = true
+  } finally {
+    if (seq === planOptionsSeq) {
+      isLoadingPlans.value = false
+    }
+  }
+}
+
+// 选择计划（null 时恢复默认「查记录」视图）
+function selectPlan(plan) {
+  showPlanMenu.value = false
+  const nextPlanId = plan ? plan.plan_id : null
+  const currentPlanId = selectedPlan.value ? selectedPlan.value.plan_id : null
+  if (nextPlanId === currentPlanId) return
+  selectedPlan.value = plan
+  if (plan) {
+    loadPlanView()
+  } else {
+    detailsRequestSeq += 1
+    clearPlanDetails()
+    isLoadingDetails.value = false
+    isLoadingMoreDetails.value = false
+    restoreDefaultView()
+  }
+}
+
+// 加载计划视图：当前计划的区间图表 + 首屏打卡明细
+function loadPlanView() {
+  loadRangeStats()
+  loadPlanDetails(true)
+}
+
+// 恢复默认「查记录」视图数据（月粒度重载月历与当日详情）
+function restoreDefaultView() {
   if (activeTab.value === 'month') {
     loadMonthCheckins()
-    if (selectedDay.value !== null) {
+    if (userStore.userInfo && selectedDay.value !== null) {
       loadDayCheckins(selectedDay.value)
     }
   } else {
     loadRangeStats()
+  }
+}
+
+// 清空明细列表与分页状态
+function clearPlanDetails() {
+  planDetails.value = []
+  planDetailTotal.value = 0
+  planDetailPage.value = 0
+  hasMoreDetails.value = false
+  hasDetailsError.value = false
+  hasMoreDetailsError.value = false
+}
+
+// 加载计划打卡明细（reset=true 重新加载第一页，false 懒加载下一页）
+async function loadPlanDetails(reset = false) {
+  const plan = selectedPlan.value
+  if (!plan || !userStore.userInfo) return
+  if (!reset && (isLoadingDetails.value || isLoadingMoreDetails.value || !hasMoreDetails.value)) return
+  const page = reset ? 1 : planDetailPage.value + 1
+  const { start, end } = activeRange.value
+  const seq = reset ? ++detailsRequestSeq : detailsRequestSeq
+  if (reset) {
+    clearPlanDetails()
+    isLoadingDetails.value = true
+    isLoadingMoreDetails.value = false
+  } else {
+    isLoadingMoreDetails.value = true
+    hasMoreDetailsError.value = false
+  }
+  try {
+    const res = await listPlanRecords(plan.plan_id, start, end, page, DETAIL_PAGE_SIZE)
+    if (seq !== detailsRequestSeq) return
+    if (res.code === 0 && res.data) {
+      const items = res.data.items || []
+      planDetails.value = reset ? items : planDetails.value.concat(items)
+      planDetailTotal.value = res.data.total || 0
+      hasMoreDetails.value = !!res.data.has_more
+      planDetailPage.value = page
+    } else if (reset) {
+      hasDetailsError.value = true
+    } else {
+      hasMoreDetailsError.value = true
+    }
+  } catch (e) {
+    if (seq !== detailsRequestSeq) return
+    console.warn('加载计划打卡明细失败', e)
+    if (reset) {
+      hasDetailsError.value = true
+    } else {
+      hasMoreDetailsError.value = true
+    }
+  } finally {
+    if (seq === detailsRequestSeq) {
+      isLoadingDetails.value = false
+      isLoadingMoreDetails.value = false
+    }
   }
 }
 
@@ -913,6 +1162,10 @@ function handleYearChange(e) {
   // 年份变化后原选中的日期/明细已不属于当前月历，清空避免展示旧数据
   selectedDay.value = null
   dayRecords.value = []
+  if (selectedPlan.value) {
+    loadPlanView()
+    return
+  }
   if (activeTab.value === 'year') {
     loadRangeStats()
     return
@@ -926,7 +1179,11 @@ function handlePrevYear() {
   currentYear.value -= 1
   selectedDay.value = null
   dayRecords.value = []
-  loadRangeStats()
+  if (selectedPlan.value) {
+    loadPlanView()
+  } else {
+    loadRangeStats()
+  }
 }
 
 // 下一年（年粒度）
@@ -935,7 +1192,11 @@ function handleNextYear() {
   currentYear.value += 1
   selectedDay.value = null
   dayRecords.value = []
-  loadRangeStats()
+  if (selectedPlan.value) {
+    loadPlanView()
+  } else {
+    loadRangeStats()
+  }
 }
 
 // 打开自定义区间弹窗（草稿从当前区间带入）
@@ -979,7 +1240,11 @@ function confirmRange() {
   customStart.value = rangeDraftStart.value
   customEnd.value = rangeDraftEnd.value
   showRangeDialog.value = false
-  loadRangeStats()
+  if (selectedPlan.value) {
+    loadPlanView()
+  } else {
+    loadRangeStats()
+  }
 }
 
 // 月份选择
@@ -988,7 +1253,11 @@ function handleMonthChange(e) {
   currentMonth.value = months.value[idx]
   selectedDay.value = null
   dayRecords.value = []
-  loadMonthCheckins()
+  if (selectedPlan.value) {
+    loadPlanView()
+  } else {
+    loadMonthCheckins()
+  }
 }
 
 // 上一月
@@ -1001,7 +1270,11 @@ function handlePrevMonth() {
   }
   selectedDay.value = null
   dayRecords.value = []
-  loadMonthCheckins()
+  if (selectedPlan.value) {
+    loadPlanView()
+  } else {
+    loadMonthCheckins()
+  }
 }
 
 // 下一月
@@ -1014,7 +1287,11 @@ function handleNextMonth() {
   }
   selectedDay.value = null
   dayRecords.value = []
-  loadMonthCheckins()
+  if (selectedPlan.value) {
+    loadPlanView()
+  } else {
+    loadMonthCheckins()
+  }
 }
 
 // 点击日期：选中并加载当天详情
@@ -1027,6 +1304,11 @@ function handleSelectDay(day) {
 // ===== 生命周期 =====
 
 onShow(() => {
+  // 查记录选中计划：刷新计划图表与首屏明细
+  if (selectedPlan.value) {
+    loadPlanView()
+    return
+  }
   // 年 / 自定义粒度：刷新区间报表
   if (activeTab.value !== 'month') {
     loadRangeStats()
@@ -1042,6 +1324,12 @@ onShow(() => {
       loadDayCheckins(today.getDate())
     }
   }
+})
+
+// 触底懒加载计划打卡明细下一页
+onReachBottom(() => {
+  if (!selectedPlan.value) return
+  loadPlanDetails(false)
 })
 </script>
 
@@ -1080,11 +1368,14 @@ onShow(() => {
   gap: 24rpx;
 }
 
-/* ===== 粒度切换行（月 / 年 + 自定义 + 状态筛选） ===== */
+/* ===== 粒度切换行（月 / 年 + 自定义 + 查记录计划选择） ===== */
 .record-page__tabs {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* 左侧自定义按钮与右侧计划选择按钮一行放不下时自动换行 */
+  flex-wrap: wrap;
+  gap: 16rpx;
 }
 
 /* 左对齐簇：月/年切换组 + 独立自定义按钮 */
@@ -1154,7 +1445,7 @@ onShow(() => {
   font-weight: $font-weight-strong;
 }
 
-/* ===== 计划状态筛选（右对齐按钮 + 下拉菜单） ===== */
+/* ===== 查记录计划选择（右对齐按钮 + 下拉菜单） ===== */
 .record-page__filter {
   position: relative;
   flex-shrink: 0;
@@ -1180,6 +1471,11 @@ onShow(() => {
   font-size: 26rpx;
   line-height: 40rpx;
   font-weight: 500;
+  /* 选中计划后按钮显示计划名，过长时截断省略 */
+  max-width: 260rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .record-page__filter-text--active {
@@ -1225,6 +1521,15 @@ onShow(() => {
   flex-direction: column;
 }
 
+.record-page__filter-scroll {
+  max-height: 480rpx;
+}
+
+/* 计划超过 4 个时固定高度，保证小程序端 scroll-view 可纵向滚动 */
+.record-page__filter-scroll--limited {
+  height: 480rpx;
+}
+
 .record-page__filter-option {
   padding: 16rpx 24rpx;
   border-radius: 12rpx;
@@ -1239,6 +1544,26 @@ onShow(() => {
   font-size: 26rpx;
   line-height: 36rpx;
   font-weight: 400;
+  /* 计划名过长时截断省略 */
+  max-width: 340rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.record-page__filter-hint {
+  padding: 16rpx 24rpx;
+}
+
+.record-page__filter-hint-text {
+  color: var(--color-text-faded);
+  font-size: 24rpx;
+  line-height: 36rpx;
+  font-weight: 400;
+}
+
+.record-page__filter-hint-text--error {
+  color: var(--color-error-text);
 }
 
 .record-page__filter-option-text--selected {
@@ -1949,6 +2274,121 @@ onShow(() => {
   font-weight: 400;
 }
 
+/* ===== 查记录：计划打卡明细卡片（图表之后，按日分组、触底懒加载） ===== */
+.record-page__detail-card {
+  width: 100%;
+  padding: 48rpx;
+  box-sizing: border-box;
+  border-radius: 24rpx;
+  background: var(--color-card-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 32rpx;
+}
+
+.record-page__detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.record-page__detail-total {
+  color: var(--color-text-faded);
+  font-size: 24rpx;
+  line-height: 36rpx;
+  font-weight: 400;
+  flex-shrink: 0;
+}
+
+.record-page__detail-groups {
+  display: flex;
+  flex-direction: column;
+  /* 组间间隔：每天一组，组与组之间留白区分 */
+  gap: 36rpx;
+}
+
+.record-page__detail-group {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.record-page__detail-date {
+  color: var(--color-text-secondary);
+  font-size: 26rpx;
+  line-height: 36rpx;
+  font-weight: $font-weight-strong;
+}
+
+.record-page__detail-items {
+  padding: 8rpx 24rpx;
+  border-radius: 16rpx;
+  background: var(--color-card-bg-alt);
+  display: flex;
+  flex-direction: column;
+}
+
+.record-page__detail-item {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 20rpx 0;
+}
+
+.record-page__detail-item--bordered {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.record-page__detail-item-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.record-page__detail-item-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.record-page__detail-item-time {
+  color: var(--color-text-primary);
+  font-size: 32rpx;
+  line-height: 48rpx;
+  font-weight: $font-weight-strong;
+}
+
+.record-page__detail-item-remind {
+  color: var(--color-text-faded);
+  font-size: 24rpx;
+  line-height: 36rpx;
+  font-weight: 400;
+  flex-shrink: 0;
+}
+
+.record-page__detail-foot {
+  padding: 8rpx 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.record-page__detail-foot-text {
+  color: var(--color-text-faded);
+  font-size: 24rpx;
+  line-height: 36rpx;
+  font-weight: 400;
+}
+
+.record-page__detail-foot-text--error {
+  color: var(--color-error-text);
+}
+
 /* ===== 平板/折叠屏断点（≥768px）=====
  * 在宽屏设备上 rpx 会过度放大，需将关键尺寸锁定为 px
  * 规则：将本页面主要容器的宽度、卡片宽度、按钮尺寸锁定为设计稿原 px 值
@@ -1965,6 +2405,9 @@ onShow(() => {
   /* 粒度切换行与区间报表 */
   .record-page__top {
     gap: 12px;
+  }
+  .record-page__tabs {
+    gap: 8px;
   }
   .record-page__tabs-group {
     padding: 3px;
@@ -1984,6 +2427,9 @@ onShow(() => {
   .record-page__custom-btn {
     padding: 7px 18px;
   }
+  .record-page__filter-text {
+    max-width: 130px;
+  }
   .record-page__filter-btn {
     padding: 7px 12px;
     gap: 4px;
@@ -1998,6 +2444,12 @@ onShow(() => {
     padding: 4px;
     border-radius: 8px;
   }
+  .record-page__filter-scroll {
+    max-height: 240px;
+  }
+  .record-page__filter-scroll--limited {
+    height: 240px;
+  }
   .record-page__filter-option {
     padding: 8px 12px;
     border-radius: 6px;
@@ -2005,6 +2457,14 @@ onShow(() => {
   }
   .record-page__filter-option-text {
     font-size: 13px;
+    line-height: 18px;
+    max-width: 170px;
+  }
+  .record-page__filter-hint {
+    padding: 8px 12px;
+  }
+  .record-page__filter-hint-text {
+    font-size: 12px;
     line-height: 18px;
   }
   .record-page__filter-option-dot {
@@ -2297,6 +2757,55 @@ onShow(() => {
   .record-page__list-error-text {
     font-size: 14px;
     line-height: 20px;
+  }
+  /* 查记录：计划打卡明细卡片 */
+  .record-page__detail-card {
+    padding: 24px;
+    border-radius: 12px;
+    gap: 16px;
+  }
+  .record-page__detail-head {
+    gap: 8px;
+  }
+  .record-page__detail-total {
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .record-page__detail-groups {
+    gap: 18px;
+  }
+  .record-page__detail-group {
+    gap: 8px;
+  }
+  .record-page__detail-date {
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .record-page__detail-items {
+    padding: 4px 12px;
+    border-radius: 8px;
+  }
+  .record-page__detail-item {
+    gap: 8px;
+    padding: 10px 0;
+  }
+  .record-page__detail-item-content {
+    gap: 8px;
+  }
+  .record-page__detail-item-time {
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .record-page__detail-item-remind {
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .record-page__detail-foot {
+    padding: 4px 0 0;
+  }
+  .record-page__detail-foot-text {
+    font-size: 12px;
+    line-height: 18px;
   }
 }
 </style>

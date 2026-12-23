@@ -1,4 +1,5 @@
 from datetime import datetime, date, time as dt_time, timedelta
+from typing import Any
 
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -219,8 +220,115 @@ class CheckinService:
                 days.add(dt.day)
         return sorted(days)
 
+    async def list_plans_with_checkins(
+        self, user_id: int, start_date: date, end_date: date
+    ) -> list[dict]:
+        """
+        查询指定日期区间内有打卡记录的计划列表（不限计划状态）
+        - 用于记录页右上角「查记录」的可选计划下拉
+        - 计划处于任意状态（进行中/暂停/已结束），只要区间内存在打卡记录即返回
+        - 按计划 priority、创建时间升序返回
+        """
+        range_start = datetime.combine(start_date, dt_time(0, 0, 0))
+        range_end = datetime.combine(end_date + timedelta(days=1), dt_time(0, 0, 0))
+        record_plan_ids = (
+            select(CheckinRecord.plan_id)
+            .where(
+                and_(
+                    CheckinRecord.user_id == user_id,
+                    CheckinRecord.actual_time >= range_start,
+                    CheckinRecord.actual_time < range_end,
+                )
+            )
+            .distinct()
+        )
+        result = await self.db.execute(
+            select(CheckinPlan.id, CheckinPlan.name)
+            .where(CheckinPlan.id.in_(record_plan_ids))
+            .order_by(
+                CheckinPlan.priority.asc(),
+                CheckinPlan.created_at.asc(),
+                CheckinPlan.id.asc(),
+            )
+        )
+        return [{"plan_id": row.id, "plan_name": row.name} for row in result.all()]
+
+    async def list_plan_records(
+        self,
+        user_id: int,
+        plan_id: int,
+        start_date: date,
+        end_date: date,
+        page: int = 1,
+        limit: int = 20,
+    ) -> dict[str, Any]:
+        """
+        查询用户某计划指定日期区间内的打卡明细（分页，按打卡时间倒序）
+        - 每条 item 为一次实际打卡记录：id / actual_time / notification_time
+        - notification_time 为记录归属的当前提醒时间点（plan_time_id 命中优先；
+          计划编辑重建时间点后旧记录按 24 小时环形最近距离归属；无提醒时间点时为空串）
+        - 返回 total / page / limit / has_more / items
+        """
+        range_start = datetime.combine(start_date, dt_time(0, 0, 0))
+        range_end = datetime.combine(end_date + timedelta(days=1), dt_time(0, 0, 0))
+        conditions = [
+            CheckinRecord.user_id == user_id,
+            CheckinRecord.plan_id == plan_id,
+            CheckinRecord.actual_time >= range_start,
+            CheckinRecord.actual_time < range_end,
+        ]
+        count_result = await self.db.execute(
+            select(func.count(CheckinRecord.id)).where(and_(*conditions))
+        )
+        total = int(count_result.scalar_one() or 0)
+
+        offset = (page - 1) * limit
+        result = await self.db.execute(
+            select(CheckinRecord)
+            .where(and_(*conditions))
+            .order_by(CheckinRecord.actual_time.desc(), CheckinRecord.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        records = list(result.scalars().all())
+
+        # 计划当前提醒时间点（明细行展示归属提醒时刻）
+        times_result = await self.db.execute(
+            select(PlanNotificationTime)
+            .where(PlanNotificationTime.plan_id == plan_id)
+            .order_by(PlanNotificationTime.notification_time.asc())
+        )
+        times = list(times_result.scalars().all())
+        time_by_id = {nt.id: nt for nt in times}
+
+        items: list[dict[str, Any]] = []
+        for record in records:
+            nt = time_by_id.get(record.plan_time_id)
+            if nt is None and times:
+                minutes = record.actual_time.hour * 60 + record.actual_time.minute
+                nt = time_by_id[self._nearest_plan_time_id(times, minutes)]
+            items.append(
+                {
+                    "id": record.id,
+                    "actual_time": record.actual_time.isoformat() if record.actual_time else None,
+                    "notification_time": nt.notification_time.strftime("%H:%M") if nt else "",
+                }
+            )
+        return {
+            "total": total,
+            "page": page,
+            "limit": limit,
+            "has_more": offset + len(items) < total,
+            "items": items,
+        }
+
     async def list_range_stats(
-        self, user_id: int, start_date: date, end_date: date, plan_status: int | None = None
+        self,
+        user_id: int,
+        start_date: date,
+        end_date: date,
+        plan_status: int | None = None,
+        plan_id: int | None = None,
     ) -> dict:
         """
         查询用户指定日期区间的打卡统计（用于记录页年/自定义粒度的总览与趋势图）
@@ -233,6 +341,7 @@ class CheckinService:
             （minutes=当日分钟数，time=HH:MM）
         - 计划按 priority、创建时间升序返回，前端每个计划渲染一张图、每个时间点一条折线
         - plan_status 非空时仅统计该状态计划（1-进行中 2-暂停 0-已结束）的打卡
+        - plan_id 非空时仅统计该计划的打卡（用于「查记录」选中单个计划后的图表）
         """
         range_start = datetime.combine(start_date, dt_time(0, 0, 0))
         range_end = datetime.combine(end_date + timedelta(days=1), dt_time(0, 0, 0))
@@ -243,6 +352,8 @@ class CheckinService:
         ]
         if plan_status is not None:
             conditions.append(CheckinPlan.status == plan_status)
+        if plan_id is not None:
+            conditions.append(CheckinRecord.plan_id == plan_id)
         result = await self.db.execute(
             select(
                 CheckinRecord.plan_id,

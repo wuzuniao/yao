@@ -55,20 +55,49 @@ export function listMonthCheckins(year, month, planStatus) {
 }
 
 /**
- * 查询当前登录用户指定日期区间的打卡统计（用于记录页年/自定义粒度报表）
+ * 查询当前登录用户指定日期区间的打卡统计（用于记录页报表与计划图表）
  * @param {string} start 开始日期，格式 YYYY-MM-DD
  * @param {string} end 结束日期，格式 YYYY-MM-DD
- * @param {number|null} [planStatus] 计划状态筛选（1-进行中 2-暂停 0-已结束，缺省为全部）
+ * @param {number|null} [planId] 计划ID筛选（缺省为全部计划）
  */
-export function getRangeStats(start, end, planStatus) {
+export function getRangeStats(start, end, planId) {
   const data = { start, end }
-  if (planStatus !== null && planStatus !== undefined) {
-    data.plan_status = planStatus
+  if (planId !== null && planId !== undefined) {
+    data.plan_id = planId
   }
   return request({
     url: '/api/v1/checkins/range',
     method: 'GET',
     data
+  })
+}
+
+/**
+ * 查询指定日期区间内有打卡记录的可选计划列表（不限计划状态）
+ * @param {string} start 开始日期，格式 YYYY-MM-DD
+ * @param {string} end 结束日期，格式 YYYY-MM-DD
+ */
+export function listRangePlans(start, end) {
+  return request({
+    url: '/api/v1/checkins/plans',
+    method: 'GET',
+    data: { start, end }
+  })
+}
+
+/**
+ * 查询某计划指定日期区间内的打卡明细（分页，按打卡时间倒序）
+ * @param {number} planId 计划ID
+ * @param {string} start 开始日期，格式 YYYY-MM-DD
+ * @param {string} end 结束日期，格式 YYYY-MM-DD
+ * @param {number} page 页码（从1开始）
+ * @param {number} limit 每页数量（1-100）
+ */
+export function listPlanRecords(planId, start, end, page, limit) {
+  return request({
+    url: '/api/v1/checkins/plan-records',
+    method: 'GET',
+    data: { plan_id: planId, start, end, page, limit }
   })
 }
 

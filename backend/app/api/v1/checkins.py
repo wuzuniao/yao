@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +21,18 @@ def _record_to_dict(record) -> dict:
         "plan_time_id": record.plan_time_id,
         "actual_time": record.actual_time.isoformat() if record.actual_time else None,
     }
+
+
+def _parse_date_range(start: str, end: str) -> tuple[date, date]:
+    """解析并校验 YYYY-MM-DD 起止日期（结束日期不得早于开始日期）"""
+    try:
+        start_date = datetime.strptime(start, "%Y-%m-%d").date()
+        end_date = datetime.strptime(end, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="日期格式不正确，应为 YYYY-MM-DD")
+    if end_date < start_date:
+        raise HTTPException(status_code=400, detail="结束日期不能早于开始日期")
+    return start_date, end_date
 
 
 @router.post("", dependencies=[Depends(limit_authenticated)])
@@ -127,6 +139,7 @@ async def get_range_stats(
     plan_status: int | None = Query(
         None, ge=0, le=2, description="计划状态筛选：1-进行中 2-暂停 0-已结束，缺省为全部"
     ),
+    plan_id: int | None = Query(None, gt=0, description="计划ID筛选，缺省为全部计划"),
     user_id: int = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
@@ -136,16 +149,58 @@ async def get_range_stats(
     - 返回区间内有打卡记录的计划数、总打卡次数、逐计划打卡次数，
       以及按提醒时间点拆分的每日首次打卡时刻（前端每个时间点渲染一条折线）
     - plan_status 非空时仅统计该状态的计划
+    - plan_id 非空时仅统计该计划的打卡（记录页「查记录」选中单个计划后的图表）
     """
-    try:
-        start_date = datetime.strptime(start, "%Y-%m-%d").date()
-        end_date = datetime.strptime(end, "%Y-%m-%d").date()
-    except ValueError:
-        raise HTTPException(status_code=400, detail="日期格式不正确，应为 YYYY-MM-DD")
-    if end_date < start_date:
-        raise HTTPException(status_code=400, detail="结束日期不能早于开始日期")
+    start_date, end_date = _parse_date_range(start, end)
     service = CheckinService(db)
-    data = await service.list_range_stats(user_id, start_date, end_date, plan_status)
+    data = await service.list_range_stats(user_id, start_date, end_date, plan_status, plan_id)
+    return {
+        "code": 0,
+        "msg": "success",
+        "data": data,
+    }
+
+
+@router.get("/plans", dependencies=[Depends(limit_authenticated)])
+async def list_range_plans(
+    start: str = Query(..., description="开始日期，格式 YYYY-MM-DD"),
+    end: str = Query(..., description="结束日期，格式 YYYY-MM-DD"),
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    查询指定日期区间内有打卡记录的可选计划列表（user_id 来自 JWT）
+    - 用于记录页右上角「查记录」计划下拉
+    - 不限计划当前状态，只要区间内存在打卡记录即返回
+    """
+    start_date, end_date = _parse_date_range(start, end)
+    service = CheckinService(db)
+    plans = await service.list_plans_with_checkins(user_id, start_date, end_date)
+    return {
+        "code": 0,
+        "msg": "success",
+        "data": {"plans": plans},
+    }
+
+
+@router.get("/plan-records", dependencies=[Depends(limit_authenticated)])
+async def list_plan_records(
+    plan_id: int = Query(..., gt=0, description="计划ID，必须为正整数"),
+    start: str = Query(..., description="开始日期，格式 YYYY-MM-DD"),
+    end: str = Query(..., description="结束日期，格式 YYYY-MM-DD"),
+    page: int = Query(1, ge=1, description="页码，从1开始"),
+    limit: int = Query(20, ge=1, le=100, description="每页数量，1-100"),
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    查询某计划指定日期区间内的打卡明细（user_id 来自 JWT，分页）
+    - 用于记录页「查记录」选中计划后的打卡明细（按打卡时间倒序，懒加载分页）
+    - 每条记录包含实际打卡时间与归属的当前提醒时间点
+    """
+    start_date, end_date = _parse_date_range(start, end)
+    service = CheckinService(db)
+    data = await service.list_plan_records(user_id, plan_id, start_date, end_date, page, limit)
     return {
         "code": 0,
         "msg": "success",
