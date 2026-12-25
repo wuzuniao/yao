@@ -677,7 +677,7 @@ export default {
     q8Text3: 'So far it has only been tested on Android.',
     q9Title: 'How do I become a member?',
     q9Text1:
-      'Search for the WeChat mini program "Wuzuniao Poetry Learning Assistant" and read books there to earn copper coins. Once you have saved up one gold coin, you can redeem a one-month Iron membership for free on the H5 site.',
+      'Search for the WeChat mini program "Wuzuniao Poetry Learning Assistant" and read books there to earn copper coins. Once you save up 10 gold coins and exchange them for 1 lingshi, you can redeem a one-month Iron membership on the H5 (web) version.',
     q9Text2:
       'Wuzuniao Poetry Learning Assistant: a local book reader that lets you read any local book with no restrictions.',
     q9LinkPrefix: 'H5 URL: '
